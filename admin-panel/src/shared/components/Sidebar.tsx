@@ -6,6 +6,7 @@ import {
   BookOpen,
   FolderKanban,
   HandIcon,
+  Landmark,
   LifeBuoy,
   ListTree,
   Menu,
@@ -32,7 +33,8 @@ const menuItems: MenuItem[] = [
   { title: 'KYC', path: '/kyc', icon: VerifiedIcon },
   { title: 'Новини', path: '/posts', icon: NewspaperIcon },
   { title: 'База знань', path: '/help', icon: BookOpen },
-  { title: "Виплати", path: '/payments', icon: HandIcon }
+  { title: "Виплати", path: '/payments', icon: HandIcon },
+  { title: 'Фінанси', path: '/finance', icon: Landmark }
 ];
 
 const Sidebar: React.FC = () => {

@@ -5,6 +5,8 @@ import { firstValueFrom } from 'rxjs';
 interface RpcErrorPayload {
   statusCode?: number;
   message?: string | string[];
+  code?: string;
+  [field: string]: unknown;
 }
 
 const isRpcError = (error: unknown): error is RpcErrorPayload =>
@@ -16,7 +18,7 @@ export async function sendRpc<T = unknown>(client: ClientProxy, pattern: string,
   } catch (error: unknown) {
     if (error instanceof HttpException) throw error;
 
-    const payload = isRpcError(error) ? error : {};
+    const payload: RpcErrorPayload = isRpcError(error) ? error : {};
     const message = payload.message ?? 'Service unavailable';
     const statusCode =
       typeof payload.statusCode === 'number'
@@ -24,6 +26,11 @@ export async function sendRpc<T = unknown>(client: ClientProxy, pattern: string,
         : message === 'Internal server error'
           ? HttpStatus.INTERNAL_SERVER_ERROR
           : HttpStatus.BAD_REQUEST;
+
+    if (typeof payload.code === 'string') {
+      const { statusCode: _status, message: _message, ...extra } = payload;
+      throw new HttpException({ statusCode, message, ...extra }, statusCode);
+    }
 
     throw new HttpException(message, statusCode);
   }

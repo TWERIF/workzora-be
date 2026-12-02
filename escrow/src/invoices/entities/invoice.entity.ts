@@ -10,6 +10,8 @@ export enum EscrowStatus {
     EXPIRED,
 }
 
+export type EscrowSource = "monobank" | "wallet";
+
 export enum WonDispute {
     CLIENT, FREELANCER
 }
@@ -19,8 +21,11 @@ export class Invoice {
     @PrimaryGeneratedColumn("uuid")
     id!: string;
 
-    @Column()
-    monobankInvoiceId!: string;
+    @Column({ type: "varchar", nullable: true })
+    monobankInvoiceId!: string | null;
+
+    @Column({ type: "varchar", length: 20, default: "monobank" })
+    source!: EscrowSource;
 
     @Column()
     amount!: number;

@@ -4,10 +4,11 @@ import { ClientProxy } from "@nestjs/microservices";
 import { Cron, CronExpression } from "@nestjs/schedule";
 import { InjectRepository } from "@nestjs/typeorm";
 import { DataSource, LessThan, Repository } from "typeorm";
-import { CreateEscrowDto } from "./dto/invoice.dto";
+import { CreateEscrowDto, CreateFromWalletDto } from "./dto/invoice.dto";
 import { EscrowStatus, Invoice, WonDispute } from "./entities/invoice.entity";
-import { MonobankService } from "./monobank.service";
-import { TransactionType } from "../wallet/entities/wallet-transaction.entity";
+import { MonobankService } from "../common/monobank.service";
+import { DepositsService } from "../wallet/deposits.service";
+import { TransactionKind, TransactionType } from "../wallet/entities/wallet-transaction.entity";
 import { rpcError, WalletService } from "../wallet/wallet.service";
 
 const COMMISSION_RATE = 0.08;
@@ -23,6 +24,7 @@ export class InvoicesService {
         private readonly dataSource: DataSource,
         private readonly mono: MonobankService,
         private readonly walletService: WalletService,
+        private readonly depositsService: DepositsService,
 
         @Inject('RABBIT_MQ_CLIENT')
         private readonly rabbitClient: ClientProxy,
@@ -41,6 +43,7 @@ export class InvoicesService {
         });
 
         for (const invoice of pending) {
+            if (!invoice.monobankInvoiceId) continue;
             try {
                 const monoStatus = await this.mono.checkStatus(invoice.monobankInvoiceId);
                 await this.handleStatusUpdate(invoice.monobankInvoiceId, monoStatus.status);
@@ -85,6 +88,70 @@ export class InvoicesService {
         };
     }
 
+    async createFromWallet(dto: CreateFromWalletDto) {
+        const invoice = await this.dataSource.transaction(async (manager) => {
+            await this.walletService.lockWallet(manager, dto.clientId);
+
+            const repo = manager.getRepository(Invoice);
+            const existing = await repo.findOne({ where: { projectId: dto.projectId } });
+            if (existing && ![EscrowStatus.CREATED, EscrowStatus.EXPIRED].includes(existing.status)) {
+                throw rpcError(HttpStatus.CONFLICT, "Escrow for this project is already paid");
+            }
+
+            const saved = await repo.save(
+                repo.merge(existing ?? repo.create(), {
+                    monobankInvoiceId: null,
+                    source: "wallet",
+                    amount: dto.amount,
+                    currencyCode: 840,
+                    projectId: dto.projectId,
+                    clientId: dto.clientId,
+                    freelancerId: dto.freelancerId,
+                    status: EscrowStatus.HELD,
+                    commissionAmount: Math.round(dto.amount * COMMISSION_RATE),
+                }),
+            );
+
+            await this.walletService.apply(manager, {
+                userId: dto.clientId,
+                kind: TransactionKind.BALANCE,
+                type: TransactionType.ESCROW_HOLD,
+                amount: -dto.amount,
+                projectId: dto.projectId,
+                idempotencyKey: `hold:${saved.id}`,
+            });
+
+            return saved;
+        });
+
+        this.onHeld(invoice);
+        return invoice;
+    }
+
+    private onHeld(invoice: Invoice): void {
+        this.notifyProjectInProgress(invoice.projectId);
+        this.notifier.notify({
+            userId: invoice.clientId,
+            type: "payments",
+            key: "budgetReserved",
+            params: { amount: (invoice.amount / 100).toFixed(2) },
+            link: `/chats/${invoice.projectId}`,
+        });
+        this.notifier.reward({ type: "escrow.held", userId: invoice.clientId, projectId: invoice.projectId, amount: invoice.amount });
+    }
+
+    async adminList(params: { status?: EscrowStatus; page?: number; limit?: number }) {
+        const page = Number(params.page) || 1;
+        const limit = Math.min(Number(params.limit) || 20, 100);
+        const [data, total] = await this.repo.findAndCount({
+            where: params.status !== undefined ? { status: params.status } : {},
+            order: { updatedAt: "DESC" },
+            skip: (page - 1) * limit,
+            take: limit,
+        });
+        return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
+    }
+
     async getById(id: string): Promise<Invoice> {
         const invoice = await this.repo.findOne({ where: { id } });
         if (!invoice) throw rpcError(HttpStatus.NOT_FOUND, "Invoice not found");
@@ -108,6 +175,11 @@ export class InvoicesService {
     }
 
     async syncFromMonobank(monobankInvoiceId: string) {
+        const deposit = await this.depositsService.findByMonobankId(monobankInvoiceId);
+        if (deposit) {
+            await this.depositsService.sync(monobankInvoiceId);
+            return { success: true };
+        }
         await this.getByMonobankInvoiceId(monobankInvoiceId);
         const { status } = await this.mono.checkStatus(monobankInvoiceId);
         await this.handleStatusUpdate(monobankInvoiceId, status);
@@ -134,7 +206,7 @@ export class InvoicesService {
             invoice.status = EscrowStatus.HELD;
             await this.repo.save(invoice);
 
-            this.notifyProjectInProgress(invoice.projectId);
+            this.onHeld(invoice);
         } else if (monoStatus === "failure" || monoStatus === "expired") {
             if (invoice.status !== EscrowStatus.CREATED) return;
             invoice.status = EscrowStatus.EXPIRED;
@@ -218,9 +290,7 @@ export class InvoicesService {
         if (note) invoice.disputeReason = `${invoice.disputeReason ?? ""}\n[admin ${adminId}]: ${note}`;
 
         if (decision === WonDispute.CLIENT) {
-            await this.mono.refund(invoice.monobankInvoiceId);
-            invoice.status = EscrowStatus.REFUNDED;
-            await this.repo.save(invoice);
+            await this.refund(invoice);
         } else {
             invoice.commissionAmount = Math.round(invoice.amount * COMMISSION_RATE);
             invoice.status = EscrowStatus.CAPTURED;
@@ -229,6 +299,42 @@ export class InvoicesService {
         }
 
         return this.getById(invoice.id);
+    }
+
+    private async refund(invoice: Invoice): Promise<void> {
+        if (invoice.source === "wallet" || !invoice.monobankInvoiceId) {
+            await this.dataSource.transaction(async (manager) => {
+                const locked = await manager.getRepository(Invoice).findOneOrFail({
+                    where: { id: invoice.id },
+                    lock: { mode: "pessimistic_write" },
+                });
+                if (locked.status === EscrowStatus.REFUNDED) return;
+                await this.walletService.apply(manager, {
+                    userId: locked.clientId,
+                    kind: TransactionKind.BALANCE,
+                    type: TransactionType.ESCROW_REFUND,
+                    amount: locked.amount,
+                    projectId: locked.projectId,
+                    idempotencyKey: `refund:${locked.id}`,
+                });
+                locked.status = EscrowStatus.REFUNDED;
+                locked.wonDispute = invoice.wonDispute;
+                locked.disputeReason = invoice.disputeReason;
+                await manager.getRepository(Invoice).save(locked);
+            });
+            this.notifier.notify({
+                userId: invoice.clientId,
+                type: "payments",
+                key: "fundsRefunded",
+                params: { amount: (invoice.amount / 100).toFixed(2) },
+                link: "/payment-data",
+            });
+            return;
+        }
+
+        await this.mono.refund(invoice.monobankInvoiceId);
+        invoice.status = EscrowStatus.REFUNDED;
+        await this.repo.save(invoice);
     }
 
     private async payout(invoiceId: string): Promise<void> {
@@ -248,14 +354,25 @@ export class InvoicesService {
                 amountCents,
                 type: TransactionType.PROJECT_PAYOUT,
                 projectId: invoice.projectId,
+                idempotencyKey: `payout:${invoice.id}`,
             });
 
             invoice.status = EscrowStatus.PAID_OUT;
             await manager.getRepository(Invoice).save(invoice);
-            return { userId: invoice.freelancerId, amountCents };
+            return { userId: invoice.freelancerId, amountCents, invoice };
         });
 
         if (paid) {
+            this.notifier.reward({
+                type: "escrow.paidOut",
+                userId: paid.invoice.freelancerId,
+                invoiceId: paid.invoice.id,
+                projectId: paid.invoice.projectId,
+                clientId: paid.invoice.clientId,
+                freelancerId: paid.invoice.freelancerId,
+                amount: paid.invoice.amount,
+                disputed: paid.invoice.wonDispute !== null && paid.invoice.wonDispute !== undefined,
+            });
             this.notifier.notify({
                 userId: paid.userId,
                 type: "payments",

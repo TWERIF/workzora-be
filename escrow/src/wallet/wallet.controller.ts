@@ -1,9 +1,17 @@
 import { Controller } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
+import { DepositsService } from './deposits.service';
 import {
+  AdminAdjustDto,
+  AdminTransactionsDto,
   AdminWithdrawalsDto,
+  AffiliateDto,
+  AffiliateTransferDto,
   CompleteWithdrawalDto,
+  CreateDepositDto,
   CreateWithdrawalDto,
+  DepositStatusDto,
+  LedgerApplyDto,
   RejectWithdrawalDto,
   TransactionsDto,
   UserIdDto,
@@ -17,6 +25,7 @@ import { WalletService } from './wallet.service';
 export class WalletController {
   constructor(
     private readonly walletService: WalletService,
+    private readonly depositsService: DepositsService,
     private readonly exchangeRate: ExchangeRateService,
   ) {}
 
@@ -35,6 +44,31 @@ export class WalletController {
     return this.walletService.listTransactions(data.userId, data.kind, data.from);
   }
 
+  @MessagePattern('wallet.deposits.create')
+  createDeposit(@Payload() data: CreateDepositDto) {
+    return this.depositsService.create(data);
+  }
+
+  @MessagePattern('wallet.deposits.status')
+  depositStatus(@Payload() data: DepositStatusDto) {
+    return this.depositsService.status(data.id, data.userId);
+  }
+
+  @MessagePattern('wallet.ledger.apply')
+  applyLedger(@Payload() data: LedgerApplyDto) {
+    return this.walletService.applyStandalone(data);
+  }
+
+  @MessagePattern('wallet.affiliate.summary')
+  affiliateSummary(@Payload() data: AffiliateDto) {
+    return this.walletService.affiliateSummary(data.userId, data.isPro);
+  }
+
+  @MessagePattern('wallet.affiliate.transfer')
+  affiliateTransfer(@Payload() data: AffiliateTransferDto) {
+    return this.walletService.affiliateTransfer(data);
+  }
+
   @MessagePattern('wallet.withdrawals')
   withdrawals(@Payload() data: WithdrawalsDto) {
     return this.walletService.listWithdrawals(data.userId, data.from);
@@ -43,6 +77,16 @@ export class WalletController {
   @MessagePattern('wallet.withdrawals.create')
   createWithdrawal(@Payload() data: CreateWithdrawalDto) {
     return this.walletService.createWithdrawal(data);
+  }
+
+  @MessagePattern('wallet.admin.transactions')
+  adminTransactions(@Payload() data: AdminTransactionsDto) {
+    return this.walletService.adminListTransactions(data);
+  }
+
+  @MessagePattern('wallet.admin.adjust')
+  adminAdjust(@Payload() data: AdminAdjustDto) {
+    return this.walletService.adminAdjust(data);
   }
 
   @MessagePattern('wallet.admin.withdrawals')

@@ -9,6 +9,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
@@ -20,9 +21,20 @@ import { CurrentUser, UserRole } from '../common/auth-user';
 import type { AuthUser } from '../common/auth-user';
 import { ProjectRecord } from '../common/project';
 import { sendRpc } from '../common/rpc';
-import { CreateEscrowBodyDto, OpenDisputeBodyDto, ResolveDisputeBodyDto } from './dto/invoice.dto';
+import { AdminEscrowQueryDto, CreateEscrowBodyDto, OpenDisputeBodyDto, ResolveDisputeBodyDto } from './dto/invoice.dto';
 
-const USD_CURRENCY_CODE = 840;
+interface EscrowRecord {
+  id: string;
+  projectId: string;
+  clientId: string;
+  freelancerId: string;
+}
+
+interface EscrowUser {
+  id: string;
+  firstName: string;
+  lastName: string;
+}
 
 @ApiTags('escrow')
 @Controller('escrow')
@@ -31,12 +43,13 @@ export class EscrowController {
   constructor(
     @Inject('INVOICES_SERVICE') private readonly invoicesClient: ClientProxy,
     @Inject('PROJECT_SERVICE') private readonly projectClient: ClientProxy,
+    @Inject('USER_SERVICE') private readonly userClient: ClientProxy,
   ) {}
 
   @Roles('client')
   @Post()
   @ApiCookieAuth()
-  @ApiOperation({ summary: 'Reserve the project budget, returns the payment page' })
+  @ApiOperation({ summary: 'Reserve the project budget from the balance' })
   async create(@Body() data: CreateEscrowBodyDto, @CurrentUser() user: AuthUser) {
     const project = await sendRpc<ProjectRecord | null>(this.projectClient, 'projects.findOneProject', { id: data.projectId });
 
@@ -47,14 +60,38 @@ export class EscrowController {
       throw new BadRequestException('This project is not awaiting payment');
     }
 
-    return sendRpc(this.invoicesClient, 'invoices.create', {
+    return sendRpc(this.invoicesClient, 'invoices.createFromWallet', {
       amount: Math.round(Number(project.price) * 100),
-      currencyCode: USD_CURRENCY_CODE,
       projectId: project.id,
       clientId: project.clientId,
       freelancerId: project.freelancerId,
-      description: data.description ?? project.title,
     });
+  }
+
+  @Roles('admin')
+  @Get('admin/list')
+  @ApiCookieAuth()
+  @ApiOperation({ summary: 'Escrows by status (admin)' })
+  async adminList(@Query() query: AdminEscrowQueryDto) {
+    const result = await sendRpc<{ data: EscrowRecord[] }>(this.invoicesClient, 'invoices.admin.list', query);
+    const projectIds = [...new Set(result.data.map((row) => row.projectId))];
+    const userIds = [...new Set(result.data.flatMap((row) => [row.clientId, row.freelancerId]))];
+    const [projects, users] = await Promise.all([
+      projectIds.length ? sendRpc<ProjectRecord[]>(this.projectClient, 'projects.findManyByIds', { ids: projectIds }) : Promise.resolve<ProjectRecord[]>([]),
+      userIds.length ? sendRpc<EscrowUser[]>(this.userClient, 'users.getMany', userIds) : Promise.resolve<EscrowUser[]>([]),
+    ]);
+    const projectsById = new Map(projects.map((project) => [project.id, project]));
+    const usersById = new Map(users.map((user) => [user.id, user]));
+
+    return {
+      ...result,
+      data: result.data.map((row) => ({
+        ...row,
+        projectTitle: projectsById.get(row.projectId)?.title ?? null,
+        client: usersById.get(row.clientId) ?? null,
+        freelancer: usersById.get(row.freelancerId) ?? null,
+      })),
+    };
   }
 
   @Get('project/:projectId')

@@ -6,6 +6,7 @@ import CategoriesPage from './pages/categories/ui/CategoriesPage';
 import AdminChatsView from './pages/chats/AdminChatsView';
 import AdminKyc from './pages/kyc/ui/AdminKyc';
 import PaymentsPage from './pages/Payments/PaymentsPage';
+import FinancePage from './pages/finance/FinancePage';
 import HelpArticleForm from './pages/help/HelpArticleForm';
 import HelpPage from './pages/help/HelpPage';
 import PostsPage from './pages/posts/PostsPage';
@@ -31,6 +32,7 @@ export default function App() {
           <Route path="/chats" element={<AdminChatsView />} />
           <Route path="/kyc" element={<AdminKyc />} />
           <Route path="/payments" element={<PaymentsPage />} />
+          <Route path="/finance" element={<FinancePage />} />
           <Route path="/help" element={<Outlet />}>
             <Route index element={<HelpPage />} />
             <Route path="create" element={<HelpArticleForm />} />
