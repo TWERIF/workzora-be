@@ -129,7 +129,9 @@ export class UsersController {
   @MessagePattern('users.register')
   async register(@Payload() data: RegisterUserDto) {
     const isActive = await this.emailService.isEmailVerified(data.email);
+    const referredBy = await this.userService.resolveReferrer(data.ref);
     return this.userService.createUser({
+      referredBy,
       email: data.email,
       password: data.password,
       firstName: data.firstName,

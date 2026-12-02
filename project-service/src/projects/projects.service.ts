@@ -56,6 +56,7 @@ export class ProjectsService {
 
     await this.projectRepository.save(project);
     this.rabbitClient.emit('project.created', project);
+    this.notifier.reward({ type: 'project.published', userId: project.clientId, projectId: project.id });
     return project;
   }
 

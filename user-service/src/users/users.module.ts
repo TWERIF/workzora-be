@@ -7,6 +7,7 @@ import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 import { PortfolioModule } from '../portfolio/portfolio.module';
 import { ReviewsModule } from '../reviews/reviews.module';
+import { ProgressModule } from '../progress/progress.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { ReviewsModule } from '../reviews/reviews.module';
     ]), 
     PortfolioModule,
     ReviewsModule,
+    ProgressModule,
   ],
   providers: [UsersService, EmailService],
   exports: [UsersService],

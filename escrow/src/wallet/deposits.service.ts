@@ -117,7 +117,7 @@ export class DepositsService {
                     params: { amount: toUsd(credited.amount).toFixed(2) },
                     link: "/payment-data",
                 });
-                this.notifier.reward({ type: "deposit.success", userId: credited.userId, amount: toUsd(credited.amount) });
+                this.notifier.reward({ type: "deposit.success", userId: credited.userId, refId: credited.id, amount: credited.amount });
             }
         } else if (monoStatus === "failure" || monoStatus === "expired") {
             await this.repo.update({ monobankInvoiceId, status: DepositStatus.CREATED }, {

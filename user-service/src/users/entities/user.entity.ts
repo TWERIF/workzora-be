@@ -118,6 +118,9 @@ export class User {
   @Column({ type: 'timestamptz', nullable: true })
   lastSeenAt!: Date | null;
 
+  @Column({ type: 'uuid', nullable: true })
+  referredBy!: string | null;
+
   @BeforeInsert()
   setCreatedAt() {
     this.createdAt = new Date();

@@ -84,6 +84,11 @@ export class RegisterUserDto {
   @IsOptional()
   @IsIn(['en', 'uk'])
   locale?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  ref?: string;
 }
 
 export class GoogleProfileDto {
@@ -102,6 +107,11 @@ export class GoogleProfileDto {
   @IsOptional()
   @IsString()
   provider?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  ref?: string;
 }
 
 export class UpdateUserDto {

@@ -19,6 +19,7 @@ import { StatsModule } from './stats/stats.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { NewsletterModule } from './newsletter/newsletter.module';
 import { SupportModule } from './support/support.module';
+import { RewardsModule } from './rewards/rewards.module';
 
 @Module({
   imports: [
@@ -70,6 +71,7 @@ import { SupportModule } from './support/support.module';
     SupportModule,
     NotificationsModule,
     NewsletterModule,
+    RewardsModule,
   ],
   providers: [
     {

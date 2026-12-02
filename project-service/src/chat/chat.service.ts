@@ -9,6 +9,8 @@ import { ChatAccessDto, ChatListDto, GetMessagesDto, MarkAsReadDto, SaveMessageD
 import { ChatRoom } from './entities/chatRoom.entity';
 import { Message } from './entities/message.entity';
 
+const FAST_REPLY_MS = 60 * 60 * 1000;
+
 interface ChatUser {
   id: string;
   name: string;
@@ -135,8 +137,13 @@ export class ChatService {
       content,
       fileUrl: fileUrl ?? null,
     });
+    const previous = await this.messageRepo.findOne({ where: { chatId }, order: { createdAt: 'DESC' } });
     const saved = await this.messageRepo.save(message);
     await this.chatRoomRepo.update(chatId, { updatedAt: new Date() });
+    const fastReply = Boolean(
+      previous && previous.senderId !== senderId && saved.createdAt.getTime() - previous.createdAt.getTime() <= FAST_REPLY_MS,
+    );
+    this.notifier.reward({ type: 'chat.message', userId: senderId, chatId, refId: saved.id, fastReply });
     if (saved.receiverId) void this.notifyNewMessage(saved.receiverId, senderId, access.projectId, chatId);
     return saved;
   }

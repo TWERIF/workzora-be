@@ -5,6 +5,7 @@ import {
   BarChart3,
   BookOpen,
   FolderKanban,
+  Gift,
   HandIcon,
   Landmark,
   LifeBuoy,
@@ -34,7 +35,8 @@ const menuItems: MenuItem[] = [
   { title: 'Новини', path: '/posts', icon: NewspaperIcon },
   { title: 'База знань', path: '/help', icon: BookOpen },
   { title: "Виплати", path: '/payments', icon: HandIcon },
-  { title: 'Фінанси', path: '/finance', icon: Landmark }
+  { title: 'Фінанси', path: '/finance', icon: Landmark },
+  { title: 'Бонуси', path: '/rewards', icon: Gift }
 ];
 
 const Sidebar: React.FC = () => {

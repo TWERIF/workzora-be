@@ -1,3 +1,4 @@
+import { Rewards } from '../common/rewards';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -10,13 +11,16 @@ export class BidsService {
   constructor(
     @InjectRepository(Bid)
     private readonly bidRepository: Repository<Bid>,
+    private readonly rewards: Rewards,
   ) {}
 
   async create(data: CreateBidDto) {
     const existing = await this.bidRepository.findOne({ where: { projectId: data.projectId, userId: data.userId } });
     if (existing) throw rpcError(HttpStatus.CONFLICT, 'Bid already exists');
 
-    return this.bidRepository.save(this.bidRepository.create(data));
+    const bid = await this.bidRepository.save(this.bidRepository.create(data));
+    this.rewards.emit({ type: 'bid.created', userId: bid.userId, refId: bid.id });
+    return bid;
   }
 
   async update({ id, userId, ...changes }: UpdateBidDto) {

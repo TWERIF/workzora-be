@@ -99,6 +99,11 @@ services:
     build: ./escrow
     container_name: escrow
 
+  rewards-service:
+    <<: *node-service
+    build: ./rewards-service
+    container_name: rewards-service
+
   api-gateway:
     <<: *node-service
     build: ./api-gateway
