@@ -32,6 +32,25 @@ users_count() {
   fi
 }
 
+shared_users() {
+  psql "$1" -tAc "select id from users.users" | sort >/tmp/neon-users
+  psql -tAc "select id from users.users" | sort >/tmp/local-users
+  comm -12 /tmp/neon-users /tmp/local-users | wc -l
+}
+
+needs_merge() {
+  neon="$(neon_url)"
+  [ -n "$neon" ] && reachable "$neon" || return 1
+  neon_total="$(users_count "$neon")" || return 1
+  [ "$neon_total" -gt 0 ] || return 1
+  shared="$(shared_users "$neon")" || return 1
+  [ "$shared" -eq 0 ]
+}
+
+prune() {
+  ls -1t "$BACKUP_DIR"/$1-*.dump 2>/dev/null | tail -n +"$(($2 + 1))" | xargs -r rm -f
+}
+
 report_errors() {
   log "restore failed and was rolled back, last lines:"
   tail -n 5 "$1"
