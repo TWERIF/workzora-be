@@ -45,17 +45,20 @@ flock -w 3600 9
 cd $REMOTE_DIR
 docker compose -p $PROJECT up -d --no-build --remove-orphans --quiet-pull
 docker image prune -f >/dev/null
-sleep 60
+sleep 30
+ids=\$(docker compose -p $PROJECT ps -aq)
+before=\$(docker inspect -f '{{.Name}} {{.RestartCount}}' \$ids)
+sleep 30
 docker compose -p $PROJECT ps -a --format '{{.Name}} {{.Status}}'
 df -h / | tail -1
 failed=0
-for id in \$(docker compose -p $PROJECT ps -aq); do
-  state=\$(docker inspect -f '{{.State.Status}} {{.RestartCount}} {{.Name}}' "\$id")
-  case "\$state" in
-    "running 0 "*) ;;
-    "running "*) echo "warning, was restarted: \$state" ;;
-    *) echo "not running: \$state"; failed=1 ;;
-  esac
+for id in \$ids; do
+  status=\$(docker inspect -f '{{.State.Status}}' "\$id")
+  count=\$(docker inspect -f '{{.Name}} {{.RestartCount}}' "\$id")
+  if [ "\$status" != running ] || ! grep -qxF "\$count" <<<"\$before"; then
+    echo "keeps failing: \$count restarts, \$status"
+    failed=1
+  fi
 done
 exit \$failed
 REMOTE
