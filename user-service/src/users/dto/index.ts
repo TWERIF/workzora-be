@@ -222,6 +222,10 @@ export class UpdateUserDto {
   workFormat?: string;
 
   @IsOptional()
+  @IsIn(['en', 'uk'])
+  preferredLocale?: string;
+
+  @IsOptional()
   @IsIn([UserRole.CLIENT, UserRole.FREELANCER])
   role?: UserRole;
 }

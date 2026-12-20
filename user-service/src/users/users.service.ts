@@ -117,6 +117,12 @@ export class UsersService implements OnModuleInit {
     return result;
   }
 
+  async completion(id: string) {
+    const result = await this.progress.completion(id);
+    if (!result) throw new RpcException({ statusCode: 404, message: 'User not found' });
+    return { completion: result.completion, portfolioCount: result.portfolioCount };
+  }
+
   async getPublic(id: string) {
     const user = await this.userRepository.findOne({
       select: [...PUBLIC_USER_FIELDS, 'workType', 'preferredBudgetType', 'preferredProjectSize', 'rateType', 'rateNote', 'projectType', 'budgetRange', 'workFormat'],

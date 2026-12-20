@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
-import { POST_TAGS } from '../tags';
+import { POST_LOCALES, POST_TAGS } from '../tags';
 
 export class GetPostsDto {
     @IsOptional()
@@ -23,6 +23,10 @@ export class GetPostsDto {
     @IsOptional()
     @IsUUID()
     exclude?: string;
+
+    @IsOptional()
+    @IsIn(POST_LOCALES)
+    locale?: string;
 }
 
 export class PostIdDto {

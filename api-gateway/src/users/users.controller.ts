@@ -61,6 +61,13 @@ export class UsersController {
     return sendRpc(this.userClient, 'users.switchRole', { id: user.id, activeDeals: deals.total });
   }
 
+  @Get('me/completion')
+  @ApiCookieAuth()
+  @ApiOperation({ summary: 'Own profile completion percent' })
+  completion(@CurrentUser() user: AuthUser) {
+    return sendRpc<{ completion: number; portfolioCount: number }>(this.userClient, 'users.completion', { id: user.id });
+  }
+
   @Put('update')
   @ApiCookieAuth()
   @ApiOperation({ summary: 'Update own profile' })

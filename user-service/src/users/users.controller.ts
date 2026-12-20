@@ -44,6 +44,11 @@ export class UsersController {
     return this.userService.get(data.id);
   }
 
+  @MessagePattern('users.completion')
+  completion(@Payload() data: IdDto) {
+    return this.userService.completion(data.id);
+  }
+
   @MessagePattern('users.count')
   count() {
     return this.userService.count();

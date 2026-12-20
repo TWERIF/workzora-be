@@ -32,6 +32,14 @@ const POST_TAGS = [
     { value: "case-studies", label: "Кейси" },
 ];
 
+const POST_LOCALES = [
+    { value: "", label: "Визначити автоматично" },
+    { value: "uk", label: "Українська" },
+    { value: "en", label: "English" },
+];
+
+const META_LIMITS = { metaTitle: 60, metaDescription: 160 } as const;
+
 export default function PostForm() {
     const { id: postId } = useParams<{ id: string }>();
     const isEditMode = !!postId;
@@ -45,7 +53,10 @@ export default function PostForm() {
             teaser: post?.teaser || "",
             imageUrl: null,
             article: post?.article || "",
-            tag: post?.tag || POST_TAGS[0].value
+            tag: post?.tag || POST_TAGS[0].value,
+            locale: post?.locale ?? "",
+            metaTitle: post?.metaTitle ?? "",
+            metaDescription: post?.metaDescription ?? ""
         } as CreatePostDto,
 
         onSubmit: async ({ value }) => {
@@ -56,6 +67,12 @@ export default function PostForm() {
                 formData.append("tag", value.tag);
                 formData.append("teaser", value.teaser);
                 formData.append("article", value.article);
+                formData.append("metaTitle", value.metaTitle.trim());
+                formData.append("metaDescription", value.metaDescription.trim());
+
+                if (value.locale) {
+                    formData.append("locale", value.locale);
+                }
 
                 if (value.imageUrl) {
                     formData.append("imageUrl", value.imageUrl);
@@ -180,6 +197,28 @@ export default function PostForm() {
                         )}
                     </form.Field>
 
+                    <form.Field name="locale">
+                        {(field) => (
+                            <FieldGroup>
+                                <FieldLabel htmlFor="post-locale">Мова статті</FieldLabel>
+                                <Field>
+                                    <select
+                                        id="post-locale"
+                                        value={field.state.value as string}
+                                        onChange={(e) => field.handleChange(e.target.value as CreatePostDto["locale"])}
+                                        className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+                                    >
+                                        {POST_LOCALES.map((locale) => (
+                                            <option key={locale.value} value={locale.value}>
+                                                {locale.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </Field>
+                            </FieldGroup>
+                        )}
+                    </form.Field>
+
                     {["title"].map((fieldName) => (
                         <form.Field
                             key={fieldName}
@@ -208,6 +247,31 @@ export default function PostForm() {
                                     )}
                                 </FieldGroup>
                             )}
+                        </form.Field>
+                    ))}
+
+                    {(Object.keys(META_LIMITS) as (keyof typeof META_LIMITS)[]).map((fieldName) => (
+                        <form.Field key={fieldName} name={fieldName}>
+                            {(field) => {
+                                const value = field.state.value as string;
+                                const limit = META_LIMITS[fieldName];
+                                return (
+                                    <FieldGroup>
+                                        <FieldLabel>
+                                            {fieldName === "metaTitle" ? "SEO заголовок" : "SEO опис"} ({value.length}/{limit})
+                                        </FieldLabel>
+                                        <Field>
+                                            <Input
+                                                value={value}
+                                                maxLength={limit}
+                                                placeholder={fieldName === "metaTitle" ? "Якщо порожньо, береться заголовок" : "Якщо порожньо, береться тизер"}
+                                                onBlur={field.handleBlur}
+                                                onChange={(e) => field.handleChange(e.target.value)}
+                                            />
+                                        </Field>
+                                    </FieldGroup>
+                                );
+                            }}
                         </form.Field>
                     ))}
 

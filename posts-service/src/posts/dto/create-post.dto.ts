@@ -1,7 +1,9 @@
-import { POST_TAGS } from '../tags';
+import { POST_LOCALES, POST_TAGS } from '../tags';
+import type { PostLocale } from '../tags';
 import {
     IsIn,
     IsNotEmpty,
+    IsOptional,
     IsString,
     IsUUID,
     MaxLength
@@ -30,4 +32,18 @@ export class CreatePostDto {
     @IsString()
     @IsNotEmpty()
     article!: string;
+
+    @IsOptional()
+    @IsIn(POST_LOCALES)
+    locale?: PostLocale;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(70)
+    metaTitle?: string;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(170)
+    metaDescription?: string;
 }

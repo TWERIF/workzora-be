@@ -153,6 +153,11 @@ export class UpdateUserDto {
   @IsIn(WORK_FORMATS)
   workFormat?: string;
 
+  @ApiPropertyOptional({ enum: ['en', 'uk'], description: 'Site language' })
+  @IsOptional()
+  @IsIn(['en', 'uk'])
+  preferredLocale?: string;
+
   @ApiPropertyOptional({ enum: ['client', 'freelancer'], description: 'Only once, right after sign-up' })
   @IsOptional()
   @IsIn(['client', 'freelancer'])
