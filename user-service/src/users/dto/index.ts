@@ -226,6 +226,10 @@ export class UpdateUserDto {
   preferredLocale?: string;
 
   @IsOptional()
+  @IsBoolean()
+  autoTranslateChat?: boolean;
+
+  @IsOptional()
   @IsIn([UserRole.CLIENT, UserRole.FREELANCER])
   role?: UserRole;
 }

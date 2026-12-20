@@ -13,6 +13,7 @@ export const QUEUES = {
   NOTIFICATIONS_SERVICE: 'notifications_queue',
   EMAIL_SERVICE: 'email_queue',
   REWARDS_SERVICE: 'rewards_queue',
+  TRANSLATION_SERVICE: 'translation_queue',
 } as const;
 
 export type ServiceName = keyof typeof QUEUES;

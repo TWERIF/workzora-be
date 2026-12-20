@@ -94,6 +94,9 @@ export class User {
   @Column({ type: 'varchar', length: 2, nullable: true })
   preferredLocale!: string | null;
 
+  @Column({ default: false })
+  autoTranslateChat!: boolean;
+
   @Column({nullable: true})
   phone!: string;
 

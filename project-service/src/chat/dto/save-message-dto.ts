@@ -48,6 +48,11 @@ export class GetMessagesDto {
   before?: string;
 }
 
+export class MessageIdDto {
+  @IsUUID()
+  messageId!: string;
+}
+
 export class MarkAsReadDto {
   @IsUUID()
   messageId!: string;

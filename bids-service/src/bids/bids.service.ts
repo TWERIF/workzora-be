@@ -50,6 +50,10 @@ export class BidsService {
     return this.bidRepository.find({ where: { userId: id }, order: { createdAt: 'DESC' } });
   }
 
+  findOne({ id }: IdDto) {
+    return this.bidRepository.findOne({ where: { id } });
+  }
+
   getWonBid({ id, freelancerId }: WonBidDto) {
     return this.bidRepository.findOne({ where: { projectId: id, userId: freelancerId } });
   }

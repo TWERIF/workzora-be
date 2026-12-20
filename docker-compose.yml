@@ -104,6 +104,11 @@ services:
     build: ./rewards-service
     container_name: rewards-service
 
+  translation-service:
+    <<: *node-service
+    build: ./translation-service
+    container_name: translation-service
+
   api-gateway:
     <<: *node-service
     build: ./api-gateway

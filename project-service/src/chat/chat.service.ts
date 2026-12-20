@@ -5,7 +5,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { firstValueFrom } from 'rxjs';
 import { Brackets, LessThan, Repository } from 'typeorm';
 import { Project } from '../projects/entities/project.entity';
-import { ChatAccessDto, ChatListDto, GetMessagesDto, MarkAsReadDto, SaveMessageDto } from './dto/save-message-dto';
+import { ChatAccessDto, ChatListDto, GetMessagesDto, MarkAsReadDto, MessageIdDto, SaveMessageDto } from './dto/save-message-dto';
 import { ChatRoom } from './entities/chatRoom.entity';
 import { Message } from './entities/message.entity';
 
@@ -152,6 +152,13 @@ export class ChatService {
     const where = before ? { chatId, createdAt: LessThan(new Date(before)) } : { chatId };
     const messages = await this.messageRepo.find({ where, take: amount, order: { createdAt: 'DESC' } });
     return messages.reverse();
+  }
+
+  async getMessageWithAccess({ messageId }: MessageIdDto) {
+    const message = await this.messageRepo.findOne({ where: { id: messageId } });
+    if (!message || message.isDeleted) throw rpcError(HttpStatus.NOT_FOUND, 'Message not found');
+    const access = await this.getAccess({ chatId: message.chatId });
+    return { id: message.id, content: message.content, clientId: access.clientId, freelancerId: access.freelancerId };
   }
 
   async markAsRead({ messageId, userId }: MarkAsReadDto) {

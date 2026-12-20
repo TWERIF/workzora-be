@@ -3,6 +3,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsEmail,
   IsIn,
   IsInt,
@@ -157,6 +158,11 @@ export class UpdateUserDto {
   @IsOptional()
   @IsIn(['en', 'uk'])
   preferredLocale?: string;
+
+  @ApiPropertyOptional({ description: 'Translate incoming chat messages automatically' })
+  @IsOptional()
+  @IsBoolean()
+  autoTranslateChat?: boolean;
 
   @ApiPropertyOptional({ enum: ['client', 'freelancer'], description: 'Only once, right after sign-up' })
   @IsOptional()
