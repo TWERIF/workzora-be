@@ -29,46 +29,17 @@ jobs:
           fi
           printf '%s\n' "$ROOT_ENV" > .env
 
-      - name: Copy files to VPS
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          port: ${{ secrets.VPS_PORT || '22' }}
-          username: root
-          password: ${{ secrets.VPS_PASSWORD }}
-          source: "."
-          target: "/var/www/workzora-be"
-          timeout: 120s
-          command_timeout: 30m
+      - name: Build images
+        env:
+          COMPOSE_PARALLEL_LIMIT: 4
+        run: docker compose -p workzora-be build
 
-      - name: Build services one by one and restart
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          port: ${{ secrets.VPS_PORT || '22' }}
-          username: root
-          password: ${{ secrets.VPS_PASSWORD }}
-          timeout: 120s
-          command_timeout: 110m
-          script: |
-            set -e
-            exec 9>/var/lock/workzora-deploy.lock
-            echo "Waiting for other deploys to finish"
-            flock -w 3600 9
-            cd /var/www/workzora-be
-            if docker compose version >/dev/null 2>&1; then
-              DC="docker compose"
-            else
-              DC="docker-compose"
-            fi
-            docker image prune -f
-            docker builder prune -f --filter until=168h
-            df -h /
-            for service in $($DC config --services); do
-              echo "=== Building $service"
-              $DC build "$service"
-            done
-            $DC up -d --remove-orphans
-            docker image prune -f
-            df -h /
-            $DC ps
+      - name: Install sshpass
+        run: command -v sshpass || (sudo apt-get update -q && sudo apt-get install -yq sshpass)
+
+      - name: Copy images to VPS and restart
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          SSHPASS: ${{ secrets.VPS_PASSWORD }}
+        run: bash .github/scripts/deploy.sh
