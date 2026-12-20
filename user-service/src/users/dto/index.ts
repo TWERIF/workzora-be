@@ -84,6 +84,11 @@ export class RegisterUserDto {
   @IsOptional()
   @IsIn(['en', 'uk'])
   locale?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  ref?: string;
 }
 
 export class GoogleProfileDto {
@@ -102,6 +107,11 @@ export class GoogleProfileDto {
   @IsOptional()
   @IsString()
   provider?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  ref?: string;
 }
 
 export class UpdateUserDto {
@@ -210,6 +220,14 @@ export class UpdateUserDto {
   @IsOptional()
   @IsIn(WORK_FORMATS)
   workFormat?: string;
+
+  @IsOptional()
+  @IsIn(['en', 'uk'])
+  preferredLocale?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  autoTranslateChat?: boolean;
 
   @IsOptional()
   @IsIn([UserRole.CLIENT, UserRole.FREELANCER])

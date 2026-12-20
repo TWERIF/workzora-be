@@ -11,6 +11,9 @@ export class Wallet {
     @Column({ type: "int", default: 0 })
     bonus!: number;
 
+    @Column({ type: "int", default: 0 })
+    affiliate!: number;
+
     @UpdateDateColumn()
     updatedAt!: Date;
 }

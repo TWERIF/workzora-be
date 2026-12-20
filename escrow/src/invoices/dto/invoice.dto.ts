@@ -113,3 +113,37 @@ export class ClientIdDto {
   @IsUUID()
   clientId!: string;
 }
+
+export class AdminInvoicesDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn([0, 1, 2, 3, 4, 5, 6])
+  status?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  limit?: number;
+}
+
+export class CreateFromWalletDto {
+  @IsInt()
+  @Min(1)
+  amount!: number;
+
+  @IsUUID()
+  projectId!: string;
+
+  @IsUUID()
+  clientId!: string;
+
+  @IsUUID()
+  freelancerId!: string;
+}

@@ -3,6 +3,7 @@ import { ClientProxy } from '@nestjs/microservices';
 import { InjectRepository } from '@nestjs/typeorm';
 import { firstValueFrom } from 'rxjs';
 import { Repository } from 'typeorm';
+import { Rewards } from '../common/rewards';
 import { rpcError } from '../common/rpc-validation.pipe';
 import { CreateAccountVerificationDto, PaginationDto, VerifyAccountDto } from './dto';
 import { AccoutVerification, VerificationStatus } from './entities/account-verification.entity';
@@ -13,6 +14,7 @@ export class AccoutVerificationService {
     @InjectRepository(AccoutVerification)
     private readonly accoutVerificationRepo: Repository<AccoutVerification>,
     @Inject('USER_SERVICE') private readonly userClient: ClientProxy,
+    private readonly rewards: Rewards,
   ) {}
 
   async create(body: CreateAccountVerificationDto) {
@@ -33,6 +35,10 @@ export class AccoutVerificationService {
   async updateStatus({ id, status }: VerifyAccountDto) {
     const result = await this.accoutVerificationRepo.update({ id }, { status });
     if (!result.affected) throw rpcError(HttpStatus.NOT_FOUND, 'Verification not found');
+    if (status === VerificationStatus.VERIFIED) {
+      const verification = await this.accoutVerificationRepo.findOne({ where: { id } });
+      if (verification) this.rewards.emit({ type: 'kyc.approved', userId: verification.userId });
+    }
     return { success: true };
   }
 

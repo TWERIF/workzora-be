@@ -1,0 +1,120 @@
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import Pagination from "@/shared/components/Pagination";
+import { formatDate, formatUsd } from "@/shared/utils/format";
+import { useState } from "react";
+import type { TransactionKind } from "../model/types";
+import { useTransactions } from "../model/useFinance";
+import { AdjustDialog } from "./AdjustDialog";
+
+const LIMIT = 20;
+
+const KINDS: { value: TransactionKind | undefined; label: string }[] = [
+    { value: undefined, label: "Усі" },
+    { value: "balance", label: "Баланс" },
+    { value: "bonus", label: "Бонуси" },
+    { value: "affiliate", label: "Партнерський" },
+];
+
+export const TYPE_LABELS: Record<string, string> = {
+    project_payout: "Виплата за проєкт",
+    withdrawal: "Виведення",
+    withdrawal_refund: "Повернення виведення",
+    bonus: "Бонуси",
+    deposit: "Поповнення",
+    escrow_hold: "Резерв під проєкт",
+    escrow_refund: "Повернення резерву",
+    affiliate_reward: "Партнерська винагорода",
+    affiliate_transfer: "Переказ з партнерського",
+    bonus_achievement: "Досягнення",
+    bonus_promo: "Промокод",
+    bonus_referral: "Реферальний бонус",
+    bonus_admin: "Коригування бонусів",
+    balance_admin: "Коригування балансу",
+    shop_purchase: "Покупка в магазині",
+    shop_refund: "Повернення з магазину",
+};
+
+export const TransactionsTab = () => {
+    const [page, setPage] = useState(1);
+    const [kind, setKind] = useState<TransactionKind | undefined>(undefined);
+    const [userId, setUserId] = useState("");
+    const [isAdjustOpen, setIsAdjustOpen] = useState(false);
+    const filterUserId = /^[0-9a-f-]{36}$/i.test(userId.trim()) ? userId.trim() : undefined;
+
+    const { data, isLoading, isFetching } = useTransactions({ page, limit: LIMIT, kind, userId: filterUserId });
+    const rows = data?.data ?? [];
+
+    return (
+        <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-2">
+                {KINDS.map((item) => (
+                    <Button
+                        key={item.label}
+                        variant={item.value === kind ? "default" : "outline"}
+                        onClick={() => {
+                            setKind(item.value);
+                            setPage(1);
+                        }}
+                    >
+                        {item.label}
+                    </Button>
+                ))}
+                <Input
+                    className="max-w-xs"
+                    placeholder="Фільтр за ID користувача"
+                    value={userId}
+                    onChange={(event) => {
+                        setUserId(event.target.value);
+                        setPage(1);
+                    }}
+                />
+                <Button className="ml-auto" onClick={() => setIsAdjustOpen(true)}>
+                    Коригування
+                </Button>
+            </div>
+
+            {isLoading ? (
+                <Skeleton className="h-64 w-full rounded-xl" />
+            ) : rows.length === 0 ? (
+                <p className="rounded-xl border border-dashed border-border py-16 text-center text-sm text-muted-foreground">Транзакцій не знайдено</p>
+            ) : (
+                <div className="overflow-x-auto rounded-xl border border-border">
+                    <table className="w-full text-left text-sm">
+                        <thead className="bg-muted/50 text-muted-foreground">
+                            <tr>
+                                <th className="px-3 py-2">Дата</th>
+                                <th className="px-3 py-2">Користувач</th>
+                                <th className="px-3 py-2">Тип</th>
+                                <th className="px-3 py-2">Сума</th>
+                                <th className="px-3 py-2">Опис</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rows.map((row) => (
+                                <tr key={row.id} className="border-t border-border">
+                                    <td className="px-3 py-2 whitespace-nowrap">{formatDate(row.createdAt)}</td>
+                                    <td className="px-3 py-2">
+                                        <button type="button" className="text-left hover:underline" onClick={() => setUserId(row.userId)}>
+                                            {row.user ? `${row.user.firstName} ${row.user.lastName}`.trim() : row.userId}
+                                        </button>
+                                    </td>
+                                    <td className="px-3 py-2">{TYPE_LABELS[row.type] ?? row.type}</td>
+                                    <td className={`px-3 py-2 tabular-nums ${row.amount > 0 ? "text-green-600" : "text-foreground"}`}>
+                                        {row.kind === "bonus" ? `${row.amount > 0 ? "+" : ""}${row.amount} б.` : formatUsd(row.amount)}
+                                    </td>
+                                    <td className="px-3 py-2 text-muted-foreground">{row.description ?? "—"}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+
+            <Pagination page={page} totalPages={Number(data?.totalPages ?? 1)} disabled={isFetching} onChange={setPage} />
+
+            {isAdjustOpen && <AdjustDialog open initialUserId={filterUserId} onOpenChange={setIsAdjustOpen} />}
+        </div>
+    );
+};

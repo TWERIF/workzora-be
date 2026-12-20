@@ -20,6 +20,14 @@ export class CreateEscrowBodyDto {
   description?: string;
 }
 
+export class AdminEscrowQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ description: '0 created, 1 held, 2 disputed, 3 captured, 4 paid out, 5 refunded, 6 expired' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsIn([0, 1, 2, 3, 4, 5, 6])
+  status?: number;
+}
+
 export class OpenDisputeBodyDto {
   @ApiProperty()
   @IsString()
@@ -49,10 +57,80 @@ export class HistoryQueryDto {
 }
 
 export class TransactionsQueryDto extends HistoryQueryDto {
-  @ApiPropertyOptional({ enum: ['balance', 'bonus'] })
+  @ApiPropertyOptional({ enum: ['balance', 'bonus', 'affiliate'] })
   @IsOptional()
+  @IsIn(['balance', 'bonus', 'affiliate'])
+  kind?: 'balance' | 'bonus' | 'affiliate';
+}
+
+export class CreateDepositDto {
+  @ApiProperty({ description: 'USD, from 5 to 10000' })
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(5)
+  @Max(10_000)
+  amount!: number;
+
+  @ApiPropertyOptional({ description: 'Project to return to after payment' })
+  @IsOptional()
+  @IsUUID()
+  projectId?: string;
+
+  @ApiPropertyOptional({ enum: ['en', 'uk'] })
+  @IsOptional()
+  @IsIn(['en', 'uk'])
+  locale?: string;
+}
+
+export class AdminTransactionsQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  userId?: string;
+
+  @ApiPropertyOptional({ enum: ['balance', 'bonus', 'affiliate'] })
+  @IsOptional()
+  @IsIn(['balance', 'bonus', 'affiliate'])
+  kind?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  type?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsISO8601()
+  from?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsISO8601()
+  to?: string;
+}
+
+export class AdminAdjustDto {
+  @ApiProperty()
+  @IsUUID()
+  userId!: string;
+
+  @ApiProperty({ enum: ['balance', 'bonus'] })
   @IsIn(['balance', 'bonus'])
-  kind?: 'balance' | 'bonus';
+  kind!: 'balance' | 'bonus';
+
+  @ApiProperty({ description: 'USD for balance, points for bonus, negative to debit' })
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(-1_000_000)
+  @Max(1_000_000)
+  amount!: number;
+
+  @ApiProperty()
+  @IsString()
+  @MinLength(3)
+  @MaxLength(500)
+  reason!: string;
 }
 
 export class CreateWithdrawalDto {

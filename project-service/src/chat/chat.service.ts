@@ -5,9 +5,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { firstValueFrom } from 'rxjs';
 import { Brackets, LessThan, Repository } from 'typeorm';
 import { Project } from '../projects/entities/project.entity';
-import { ChatAccessDto, ChatListDto, GetMessagesDto, MarkAsReadDto, SaveMessageDto } from './dto/save-message-dto';
+import { ChatAccessDto, ChatListDto, GetMessagesDto, MarkAsReadDto, MessageIdDto, SaveMessageDto } from './dto/save-message-dto';
 import { ChatRoom } from './entities/chatRoom.entity';
 import { Message } from './entities/message.entity';
+
+const FAST_REPLY_MS = 60 * 60 * 1000;
 
 interface ChatUser {
   id: string;
@@ -135,8 +137,13 @@ export class ChatService {
       content,
       fileUrl: fileUrl ?? null,
     });
+    const previous = await this.messageRepo.findOne({ where: { chatId }, order: { createdAt: 'DESC' } });
     const saved = await this.messageRepo.save(message);
     await this.chatRoomRepo.update(chatId, { updatedAt: new Date() });
+    const fastReply = Boolean(
+      previous && previous.senderId !== senderId && saved.createdAt.getTime() - previous.createdAt.getTime() <= FAST_REPLY_MS,
+    );
+    this.notifier.reward({ type: 'chat.message', userId: senderId, chatId, refId: saved.id, fastReply });
     if (saved.receiverId) void this.notifyNewMessage(saved.receiverId, senderId, access.projectId, chatId);
     return saved;
   }
@@ -145,6 +152,13 @@ export class ChatService {
     const where = before ? { chatId, createdAt: LessThan(new Date(before)) } : { chatId };
     const messages = await this.messageRepo.find({ where, take: amount, order: { createdAt: 'DESC' } });
     return messages.reverse();
+  }
+
+  async getMessageWithAccess({ messageId }: MessageIdDto) {
+    const message = await this.messageRepo.findOne({ where: { id: messageId } });
+    if (!message || message.isDeleted) throw rpcError(HttpStatus.NOT_FOUND, 'Message not found');
+    const access = await this.getAccess({ chatId: message.chatId });
+    return { id: message.id, content: message.content, clientId: access.clientId, freelancerId: access.freelancerId };
   }
 
   async markAsRead({ messageId, userId }: MarkAsReadDto) {

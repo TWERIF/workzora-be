@@ -41,6 +41,15 @@ export class Post {
     @Column({ type: 'int', default: 0 })
     views!: number;
 
+    @Column({ type: 'varchar', length: 2, nullable: true })
+    locale!: string | null;
+
+    @Column({ type: 'varchar', length: 70, nullable: true })
+    metaTitle!: string | null;
+
+    @Column({ type: 'varchar', length: 170, nullable: true })
+    metaDescription!: string | null;
+
     @CreateDateColumn()
     createdAt!: Date;
 

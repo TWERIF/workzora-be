@@ -1,9 +1,11 @@
 import { Controller } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import {
+  AdminInvoicesDto,
   ClientIdDto,
   ConfirmEscrowDto,
   CreateEscrowDto,
+  CreateFromWalletDto,
   IdDto,
   InvoiceForUserDto,
   InvoiceStatusDto,
@@ -32,6 +34,16 @@ export class InvoicesController {
   @MessagePattern('invoices.create')
   create(@Payload() data: CreateEscrowDto) {
     return this.invoicesService.createEscrow(data);
+  }
+
+  @MessagePattern('invoices.createFromWallet')
+  createFromWallet(@Payload() data: CreateFromWalletDto) {
+    return this.invoicesService.createFromWallet(data);
+  }
+
+  @MessagePattern('invoices.admin.list')
+  adminList(@Payload() data: AdminInvoicesDto) {
+    return this.invoicesService.adminList(data);
   }
 
   @MessagePattern('invoices.getById')

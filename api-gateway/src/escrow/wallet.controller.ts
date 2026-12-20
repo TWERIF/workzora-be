@@ -7,7 +7,10 @@ import { CurrentUser } from '../common/auth-user';
 import type { AuthUser } from '../common/auth-user';
 import { sendRpc } from '../common/rpc';
 import {
+  AdminAdjustDto,
+  AdminTransactionsQueryDto,
   AdminWithdrawalsQueryDto,
+  CreateDepositDto,
   CreateWithdrawalDto,
   HistoryQueryDto,
   RejectWithdrawalDto,
@@ -59,6 +62,20 @@ export class WalletController {
     return sendRpc(this.escrowClient, 'wallet.transactions', { ...query, userId: user.id });
   }
 
+  @Post('deposits')
+  @ApiCookieAuth()
+  @ApiOperation({ summary: 'Top up the balance, returns the payment page' })
+  createDeposit(@CurrentUser() user: AuthUser, @Body() body: CreateDepositDto) {
+    return sendRpc(this.escrowClient, 'wallet.deposits.create', { ...body, userId: user.id });
+  }
+
+  @Get('deposits/:id')
+  @ApiCookieAuth()
+  @ApiOperation({ summary: 'Top up status' })
+  depositStatus(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return sendRpc(this.escrowClient, 'wallet.deposits.status', { id, userId: user.id });
+  }
+
   @Get('withdrawals')
   @ApiCookieAuth()
   @ApiOperation({ summary: 'Own withdrawal requests' })
@@ -88,20 +105,44 @@ export class WalletController {
   }
 
   @Roles('admin')
+  @Get('admin/transactions')
+  @ApiCookieAuth()
+  @ApiOperation({ summary: 'All wallet transactions (admin)' })
+  async adminTransactions(@Query() query: AdminTransactionsQueryDto) {
+    const result = await sendRpc<{ data: WithdrawalRecord[] }>(this.escrowClient, 'wallet.admin.transactions', query);
+    return { ...result, data: await this.withUsers(result.data) };
+  }
+
+  @Roles('admin')
+  @Post('admin/adjust')
+  @ApiCookieAuth()
+  @ApiOperation({ summary: 'Credit or debit a balance or bonuses (admin)' })
+  adjust(@CurrentUser() user: AuthUser, @Body() body: AdminAdjustDto) {
+    return sendRpc(this.escrowClient, 'wallet.admin.adjust', { ...body, adminId: user.id });
+  }
+
+  @Roles('admin')
+  @Get('admin/wallet/:userId')
+  @ApiCookieAuth()
+  @ApiOperation({ summary: 'Wallet of a user (admin)' })
+  userWallet(@Param('userId', ParseUUIDPipe) userId: string) {
+    return sendRpc(this.escrowClient, 'wallet.summary', { userId });
+  }
+
+  @Roles('admin')
   @Get('admin/withdrawals')
   @ApiCookieAuth()
   @ApiOperation({ summary: 'Withdrawal requests (admin)' })
   async adminWithdrawals(@Query() query: AdminWithdrawalsQueryDto) {
     const result = await sendRpc<{ data: WithdrawalRecord[] }>(this.escrowClient, 'wallet.admin.withdrawals', query);
+    return { ...result, data: await this.withUsers(result.data) };
+  }
 
-    const userIds = [...new Set(result.data.map((withdrawal) => withdrawal.userId))];
+  private async withUsers<T extends { userId: string }>(rows: T[]) {
+    const userIds = [...new Set(rows.map((row) => row.userId))];
     const users = userIds.length ? await sendRpc<UserRecord[]>(this.userClient, 'users.getMany', userIds) : [];
     const usersById = new Map(users.map((user) => [user.id, user]));
-
-    return {
-      ...result,
-      data: result.data.map((withdrawal) => ({ ...withdrawal, user: usersById.get(withdrawal.userId) ?? null })),
-    };
+    return rows.map((row) => ({ ...row, user: usersById.get(row.userId) ?? null }));
   }
 
   @Roles('admin')

@@ -4,9 +4,10 @@ import { Portfolio } from './entities/portfolio.entity';
 import { PortfolioController } from './portfolio.controller';
 import { PortfolioService } from './portfolio.service';
 import { ClientsModule, Transport } from '@nestjs/microservices';
+import { ProgressModule } from '../progress/progress.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Portfolio]),
+  imports: [TypeOrmModule.forFeature([Portfolio]), ProgressModule,
   ClientsModule.register([
     {
       name: 'USER_SERVICE',

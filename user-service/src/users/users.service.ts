@@ -15,6 +15,7 @@ import { User } from './entities/user.entity';
 
 import { PortfolioService } from '../portfolio/portfolio.service';
 import { ReviewsService } from '../reviews/reviews.service';
+import { ProfileProgress } from '../progress/progress.module';
 import { UserRole } from '../types';
 
 const PUBLIC_USER_FIELDS: (keyof User)[] = [
@@ -47,7 +48,15 @@ export class UsersService implements OnModuleInit {
     private readonly portfolioService: PortfolioService,
     private readonly reviewsService: ReviewsService,
     private readonly notifier: Notifier,
+    private readonly progress: ProfileProgress,
   ) { }
+
+  async resolveReferrer(ref?: string): Promise<string | null> {
+    const username = ref?.trim();
+    if (!username) return null;
+    const referrer = await this.userRepository.findOne({ where: { username }, select: { id: true, role: true } });
+    return referrer && referrer.role !== UserRole.ADMIN ? referrer.id : null;
+  }
 
   async createUser(data: Partial<User>): Promise<User> {
     const { email, password } = data;
@@ -64,11 +73,13 @@ export class UsersService implements OnModuleInit {
     const user = await this.userRepository.save(this.userRepository.create({ ...data, password: hashedPassword }));
     if (user.role !== 'admin') {
       this.notifier.notify({ userId: user.id, type: 'system', key: 'welcome', link: '/knowledgebase' });
+      this.notifier.reward({ type: 'user.registered', userId: user.id, referredBy: user.referredBy ?? undefined });
+      void this.progress.emitProfile(user.id);
     }
     return user;
   }
 
-  async findOrCreate(profile: { email: string; name?: string; avatar?: string }) {
+  async findOrCreate(profile: { email: string; name?: string; avatar?: string; ref?: string }) {
     const existing = await this.userRepository.findOne({ where: { email: profile.email } });
     if (existing) {
       const { password: _password, ...user } = existing;
@@ -84,6 +95,7 @@ export class UsersService implements OnModuleInit {
       username: profile.email.split('@')[0],
       avatarUrl: profile.avatar,
       isActive: true,
+      referredBy: await this.resolveReferrer(profile.ref),
     });
     const { password: _password, ...user } = created;
     return user;
@@ -103,6 +115,12 @@ export class UsersService implements OnModuleInit {
 
     const { password: _password, ...result } = user;
     return result;
+  }
+
+  async completion(id: string) {
+    const result = await this.progress.completion(id);
+    if (!result) throw new RpcException({ statusCode: 404, message: 'User not found' });
+    return { completion: result.completion, portfolioCount: result.portfolioCount };
   }
 
   async getPublic(id: string) {
@@ -216,6 +234,7 @@ export class UsersService implements OnModuleInit {
     });
 
     await this.userRepository.update(user.id, data);
+    void this.progress.emitProfile(user.id);
 
     return { success: true };
   }
@@ -382,15 +401,20 @@ export class UsersService implements OnModuleInit {
   async uploadImage(data: { userId: string; avatarUrl: string }) {
     const result = await this.userRepository.update(data.userId, { avatarUrl: data.avatarUrl });
     if (!result.affected) throw new RpcException({ statusCode: HttpStatus.NOT_FOUND, message: 'User not found' });
+    void this.progress.emitProfile(data.userId);
     return { success: true };
   }
 
   async removeAvatar(id: string) {
     await this.userRepository.update(id, { avatarUrl: null });
+    void this.progress.emitProfile(id);
     return { success: true };
   }
 
   async touch(id: string) {
+    const previous = await this.userRepository.findOne({ where: { id }, select: { id: true, lastSeenAt: true } });
+    if (!previous) return;
     await this.userRepository.update(id, { lastSeenAt: new Date() });
+    this.progress.emitActivity(id, previous.lastSeenAt);
   }
 }

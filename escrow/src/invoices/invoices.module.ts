@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { InvoicesService } from './invoices.service';
-import { MonobankService } from './monobank.service';
+import { MonobankModule } from '../common/monobank.module';
 import { InvoicesController } from './invoices.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Invoice } from './entities/invoice.entity';
@@ -13,6 +13,7 @@ import { WalletModule } from '../wallet/wallet.module';
     TypeOrmModule.forFeature([Invoice]),
     ScheduleModule.forRoot(),
     WalletModule,
+    MonobankModule,
     ClientsModule.register([
       {
         name: 'RABBIT_MQ_CLIENT',
@@ -27,7 +28,7 @@ import { WalletModule } from '../wallet/wallet.module';
       },
     ]),
   ],
-  providers: [InvoicesService, MonobankService],
+  providers: [InvoicesService],
   controllers: [InvoicesController]
 })
 export class InvoicesModule { }

@@ -56,6 +56,12 @@ export class RegisterDto {
   @IsOptional()
   @IsIn(LOCALES)
   locale?: string;
+
+  @ApiPropertyOptional({ description: 'Username of the user who invited' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  ref?: string;
 }
 
 export class GoogleCallbackDto {
@@ -63,6 +69,12 @@ export class GoogleCallbackDto {
   @IsString()
   @IsNotEmpty()
   idToken!: string;
+
+  @ApiPropertyOptional({ description: 'Username of the user who invited' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  ref?: string;
 }
 
 export class EmailDto {

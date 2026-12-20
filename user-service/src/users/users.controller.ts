@@ -44,6 +44,11 @@ export class UsersController {
     return this.userService.get(data.id);
   }
 
+  @MessagePattern('users.completion')
+  completion(@Payload() data: IdDto) {
+    return this.userService.completion(data.id);
+  }
+
   @MessagePattern('users.count')
   count() {
     return this.userService.count();
@@ -129,7 +134,9 @@ export class UsersController {
   @MessagePattern('users.register')
   async register(@Payload() data: RegisterUserDto) {
     const isActive = await this.emailService.isEmailVerified(data.email);
+    const referredBy = await this.userService.resolveReferrer(data.ref);
     return this.userService.createUser({
+      referredBy,
       email: data.email,
       password: data.password,
       firstName: data.firstName,

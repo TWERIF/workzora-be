@@ -91,6 +91,12 @@ export class User {
   @Column({ type: 'varchar', length: 20, nullable: true })
   workFormat!: string | null;
 
+  @Column({ type: 'varchar', length: 2, nullable: true })
+  preferredLocale!: string | null;
+
+  @Column({ default: false })
+  autoTranslateChat!: boolean;
+
   @Column({nullable: true})
   phone!: string;
 
@@ -117,6 +123,9 @@ export class User {
 
   @Column({ type: 'timestamptz', nullable: true })
   lastSeenAt!: Date | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  referredBy!: string | null;
 
   @BeforeInsert()
   setCreatedAt() {

@@ -1,7 +1,13 @@
 x-node-service: &node-service
   restart: unless-stopped
   env_file: .env
+  environment:
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: "5432"
+    NEON_URL: ""
   depends_on:
+    postgres:
+      condition: service_healthy
     rabbitmq:
       condition: service_healthy
     redis:
@@ -22,15 +28,33 @@ services:
       retries: 20
 
   postgres:
-    image: postgres:16
+    image: postgres:17
     container_name: postgres
-    profiles: ["local"]
     restart: unless-stopped
+    command: ["postgres", "-c", "max_connections=200"]
     env_file: .env
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - auth_pgdata:/var/lib/postgresql/data
+      - workzora_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  db-backup:
+    build: ./db-backup
+    container_name: db-backup
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: postgres
+    volumes:
+      - ${BACKUP_DIR:-/var/backups/workzora}:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   redis:
     image: redis:7
@@ -99,6 +123,16 @@ services:
     build: ./escrow
     container_name: escrow
 
+  rewards-service:
+    <<: *node-service
+    build: ./rewards-service
+    container_name: rewards-service
+
+  translation-service:
+    <<: *node-service
+    build: ./translation-service
+    container_name: translation-service
+
   api-gateway:
     <<: *node-service
     build: ./api-gateway
@@ -121,4 +155,4 @@ services:
       - api-gateway
 
 volumes:
-  auth_pgdata:
+  workzora_pgdata:

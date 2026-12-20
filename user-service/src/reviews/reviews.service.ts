@@ -58,6 +58,7 @@ export class ReviewsService {
 
     const rating = criteria.reduce((sum: number, key) => sum + Number(data[key]), 0) / criteria.length;
 
+    let targetStats = { rating: 0, reviews: 0 };
     const saved = await this.dataSource.transaction(async (manager) => {
       const review = await manager.getRepository(Review).save(
         manager.getRepository(Review).create({
@@ -85,9 +86,10 @@ export class ReviewsService {
         .where('r.targetId = :targetId', { targetId: data.targetId })
         .getRawOne<{ avg: string; count: string }>();
 
+      targetStats = { rating: Math.round(Number(stats?.avg ?? 0) * 10) / 10, reviews: Number(stats?.count ?? 0) };
       await manager.getRepository(User).update(data.targetId, {
-        ratings: Math.round(Number(stats?.avg ?? 0) * 10) / 10,
-        rates: Number(stats?.count ?? 0),
+        ratings: targetStats.rating,
+        rates: targetStats.reviews,
       });
 
       return review;
@@ -104,6 +106,16 @@ export class ReviewsService {
         project: saved.projectTitle,
       },
       link: `/public-profile/${data.targetId}`,
+    });
+
+    this.notifier.reward({
+      type: 'review.created',
+      userId: data.targetId,
+      reviewId: saved.id,
+      authorId: data.authorId,
+      rating,
+      targetRating: targetStats.rating,
+      targetReviews: targetStats.reviews,
     });
 
     const { privateFeedback: _hidden, ...publicReview } = saved;

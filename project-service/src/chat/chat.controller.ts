@@ -1,7 +1,7 @@
 import { Controller } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import { ChatService } from './chat.service';
-import { ChatAccessDto, ChatListDto, GetMessagesDto, MarkAsReadDto, ProjectIdDto, SaveMessageDto } from './dto/save-message-dto';
+import { ChatAccessDto, ChatListDto, GetMessagesDto, MarkAsReadDto, MessageIdDto, ProjectIdDto, SaveMessageDto } from './dto/save-message-dto';
 
 @Controller()
 export class ChatController {
@@ -25,6 +25,11 @@ export class ChatController {
   @MessagePattern('chat.saveMessage')
   saveMessage(@Payload() data: SaveMessageDto) {
     return this.chatService.saveMessage(data);
+  }
+
+  @MessagePattern('chat.getMessage')
+  getMessage(@Payload() data: MessageIdDto) {
+    return this.chatService.getMessageWithAccess(data);
   }
 
   @MessagePattern('chat.markAsRead')

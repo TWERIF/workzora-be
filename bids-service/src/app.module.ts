@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
+import { RewardsModule } from './common/rewards';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { BidsModule } from './bids/bids.module';
 
 @Module({
   imports: [
+    RewardsModule,
     TypeOrmModule.forRootAsync({
       useFactory: () => ({
         type: 'postgres',

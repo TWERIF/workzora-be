@@ -19,3 +19,8 @@ const LEGACY_TAGS: Record<string, PostTag> = {
 };
 
 export const normalizeTag = (value: string): PostTag => LEGACY_TAGS[value.trim().toLowerCase()] ?? 'freelance';
+
+export const POST_LOCALES = ['en', 'uk'] as const;
+export type PostLocale = (typeof POST_LOCALES)[number];
+
+export const detectLocale = (text: string): PostLocale => (/[\u0400-\u04FF]/.test(text) ? 'uk' : 'en');

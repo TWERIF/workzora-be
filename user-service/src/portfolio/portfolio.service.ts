@@ -5,6 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { In, Repository } from 'typeorm';
 import { CreatePortfolioDto, DeletePortfolioDto, PaginationDto, PortfolioIdDto, UpdatePortfolioDto } from './dto';
 import { Portfolio } from './entities/portfolio.entity';
+import { ProfileProgress } from '../progress/progress.module';
 
 export interface PortfolioAuthor {
   id: string;
@@ -21,13 +22,16 @@ export class PortfolioService {
     private readonly portfolioRepository: Repository<Portfolio>,
     @Inject('USER_SERVICE')
     private readonly userClient: ClientProxy,
+    private readonly progress: ProfileProgress,
   ) {}
 
   async create(dto: CreatePortfolioDto) {
     const existing = await this.portfolioRepository.findOne({ where: { title: dto.title, userId: dto.userId } });
     if (existing) throw rpcError(HttpStatus.CONFLICT, 'A portfolio item with this title already exists');
 
-    return this.portfolioRepository.save(this.portfolioRepository.create(dto));
+    const saved = await this.portfolioRepository.save(this.portfolioRepository.create(dto));
+    void this.progress.emitProfile(dto.userId);
+    return saved;
   }
 
   async update({ id, userId, ...changes }: UpdatePortfolioDto) {
@@ -39,6 +43,7 @@ export class PortfolioService {
   async delete({ id, userId }: DeletePortfolioDto) {
     const existing = await this.getOwned(id, userId);
     await this.portfolioRepository.remove(existing);
+    void this.progress.emitProfile(userId);
     return { success: true };
   }
 

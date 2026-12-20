@@ -120,7 +120,7 @@ export class AuthController {
   @ApiOperation({ summary: 'Sign in with a Google ID token' })
   async googleCallback(@Body() body: GoogleCallbackDto, @Res({ passthrough: true }) res: Response) {
     const profile = await sendRpc<Record<string, string>>(this.authClient, 'auth.google.verify', { idToken: body.idToken });
-    const user = await sendRpc<CreatedUser>(this.userClient, 'users.findOrCreate', profile);
+    const user = await sendRpc<CreatedUser>(this.userClient, 'users.findOrCreate', { ...profile, ...(body.ref ? { ref: body.ref } : {}) });
     await this.issueTokens(res, user);
     return { success: true, userId: user.id };
   }

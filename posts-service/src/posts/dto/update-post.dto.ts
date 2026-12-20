@@ -1,4 +1,7 @@
+import { POST_LOCALES } from '../tags';
+import type { PostLocale } from '../tags';
 import {
+    IsIn,
     IsNotEmpty,
     IsOptional,
     IsString,
@@ -36,4 +39,18 @@ export class UpdatePostDto {
     @IsOptional()
     @IsNotEmpty()
     article!: string;
+
+    @IsOptional()
+    @IsIn(POST_LOCALES)
+    locale?: PostLocale;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(70)
+    metaTitle?: string;
+
+    @IsOptional()
+    @IsString()
+    @MaxLength(170)
+    metaDescription?: string;
 }

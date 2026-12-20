@@ -12,7 +12,7 @@ import { Post } from './entities/post.entity';
 import { ClientProxy, RpcException } from '@nestjs/microservices';
 import { slugify } from './slug.util';
 import { GetPostsDto } from './dto/get-posts.dto';
-import { normalizeTag, POST_TAGS } from './tags';
+import { detectLocale, normalizeTag, POST_TAGS } from './tags';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -44,6 +44,19 @@ export class PostsService implements OnModuleInit {
 
         const legacy = (await this.postsRepository.find()).filter((post) => !(POST_TAGS as readonly string[]).includes(post.tag));
         for (const post of legacy) await this.postsRepository.update(post.id, { tag: normalizeTag(post.tag) });
+
+        const withoutLocale = await this.postsRepository.find({ where: { locale: IsNull() } });
+        for (const post of withoutLocale) {
+            await this.postsRepository.update(post.id, { locale: detectLocale(`${post.title} ${post.teaser}`) });
+        }
+    }
+
+    private normalizeMeta<T extends { metaTitle?: string; metaDescription?: string }>(dto: T) {
+        return {
+            ...dto,
+            ...(dto.metaTitle !== undefined && { metaTitle: dto.metaTitle.trim() || null }),
+            ...(dto.metaDescription !== undefined && { metaDescription: dto.metaDescription.trim() || null }),
+        };
     }
 
     private async uniqueSlug(title: string, excludeId?: string): Promise<string> {
@@ -73,7 +86,8 @@ export class PostsService implements OnModuleInit {
     async create(dto: CreatePostDto): Promise<Post> {
         try {
             const post = this.postsRepository.create({
-                ...dto,
+                ...this.normalizeMeta(dto),
+                locale: dto.locale ?? detectLocale(`${dto.title} ${dto.teaser}`),
                 slug: await this.uniqueSlug(dto.title),
                 minutesToRead: this.calculateMinutes(dto.article),
             });
@@ -96,7 +110,7 @@ export class PostsService implements OnModuleInit {
                 throw new RpcException({ statusCode: 404, message: 'Post not found' });
             }
             const titleChanged = !!dto.title && dto.title !== post.title;
-            Object.assign(post, dto);
+            Object.assign(post, this.normalizeMeta(dto));
             if (titleChanged || !post.slug) {
                 post.slug = await this.uniqueSlug(post.title, post.id);
             }
@@ -130,10 +144,10 @@ export class PostsService implements OnModuleInit {
         }
     }
 
-    async getAll({ page = 1, limit = 10, tag, exclude }: GetPostsDto) {
+    async getAll({ page = 1, limit = 10, tag, exclude, locale }: GetPostsDto) {
         try {
             const [posts, total] = await this.postsRepository.findAndCount({
-                where: { ...(tag ? { tag } : {}), ...(exclude ? { id: Not(exclude) } : {}) },
+                where: { ...(tag ? { tag } : {}), ...(exclude ? { id: Not(exclude) } : {}), ...(locale ? { locale } : {}) },
                 order: {
                     createdAt: 'DESC',
                 },

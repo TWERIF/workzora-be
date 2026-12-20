@@ -27,6 +27,11 @@ export class BidsController {
     return this.bidsService.getProjectBids(data);
   }
 
+  @MessagePattern('bids.findOne')
+  findOne(@Payload() data: IdDto) {
+    return this.bidsService.findOne(data);
+  }
+
   @MessagePattern('bids.getWonBid')
   getWonBid(@Payload() data: WonBidDto) {
     return this.bidsService.getWonBid(data);
