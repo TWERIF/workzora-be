@@ -10,6 +10,8 @@ import { ChatService } from '../chat/chat.service';
 import { AdminProjectsDto, ClientProjectsDto, AwaitingPaymentDto, CompleteProjectDto, CreateProjectDto, FeaturedDto, FindProjectsDto, IdDto, MyProjectsDto, UpdateProjectDto } from './dto';
 import { Project, ProjectStatus } from './entities/project.entity';
 
+const PUBLIC_STATUSES = [ProjectStatus.OPEN, ProjectStatus.AWAITING_PAYMENT, ProjectStatus.IN_PROGRESS, ProjectStatus.COMPLETED];
+
 @Injectable()
 export class ProjectsService {
   constructor(
@@ -301,7 +303,7 @@ export class ProjectsService {
   }
 
   getProjects(dto: FindProjectsDto) {
-    return this.listProjects(dto, [ProjectStatus.OPEN]);
+    return this.listProjects(dto, PUBLIC_STATUSES, true);
   }
 
   adminList({ status, ...dto }: AdminProjectsDto) {
@@ -311,6 +313,7 @@ export class ProjectsService {
   private async listProjects(
     { search, categories, tags, minPrice, maxPrice, sort, page = 1, limit = 10 }: FindProjectsDto,
     statuses?: ProjectStatus[],
+    openFirst = false,
   ) {
     const qb = this.projectRepository.createQueryBuilder('project').leftJoinAndSelect('project.categories', 'category');
 
@@ -331,8 +334,9 @@ export class ProjectsService {
     if (minPrice !== undefined) qb.andWhere('project.price >= :minPrice', { minPrice });
     if (maxPrice !== undefined) qb.andWhere('project.price <= :maxPrice', { maxPrice });
 
-    if (sort === 'top') qb.orderBy('project.isFeatured', 'DESC').addOrderBy('project.views', 'DESC').addOrderBy('project.createdAt', 'DESC');
-    else qb.orderBy('project.createdAt', 'DESC');
+    if (openFirst) qb.orderBy('project.status', 'ASC');
+    if (sort === 'top') qb.addOrderBy('project.isFeatured', 'DESC').addOrderBy('project.views', 'DESC').addOrderBy('project.createdAt', 'DESC');
+    else qb.addOrderBy('project.createdAt', 'DESC');
     qb.skip((page - 1) * limit).take(limit);
 
     const [projects, total] = await qb.getManyAndCount();
