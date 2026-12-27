@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Inject, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles, RolesGuard } from '../auth/guards/role-guard';
@@ -9,6 +9,7 @@ import { sendRpc } from '../common/rpc';
 import {
   AdminAdjustDto,
   AdminTransactionsQueryDto,
+  AdminUserEmailDto,
   AdminWithdrawalsQueryDto,
   CreateDepositDto,
   CreateWithdrawalDto,
@@ -25,6 +26,14 @@ interface WithdrawalRecord {
 
 interface UserRecord {
   id: string;
+}
+
+interface AdminUserRecord {
+  id: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  role: string;
 }
 
 interface PaymentCard {
@@ -109,7 +118,9 @@ export class WalletController {
   @ApiCookieAuth()
   @ApiOperation({ summary: 'All wallet transactions (admin)' })
   async adminTransactions(@Query() query: AdminTransactionsQueryDto) {
-    const result = await sendRpc<{ data: WithdrawalRecord[] }>(this.escrowClient, 'wallet.admin.transactions', query);
+    const { email, ...params } = query;
+    if (email) params.userId = (await this.userByEmail(email)).id;
+    const result = await sendRpc<{ data: WithdrawalRecord[] }>(this.escrowClient, 'wallet.admin.transactions', params);
     return { ...result, data: await this.withUsers(result.data) };
   }
 
@@ -117,16 +128,30 @@ export class WalletController {
   @Post('admin/adjust')
   @ApiCookieAuth()
   @ApiOperation({ summary: 'Credit or debit a balance or bonuses (admin)' })
-  adjust(@CurrentUser() user: AuthUser, @Body() body: AdminAdjustDto) {
-    return sendRpc(this.escrowClient, 'wallet.admin.adjust', { ...body, adminId: user.id });
+  async adjust(@CurrentUser() user: AuthUser, @Body() body: AdminAdjustDto) {
+    const { email, ...rest } = body;
+    const target = await this.userByEmail(email);
+    return sendRpc(this.escrowClient, 'wallet.admin.adjust', { ...rest, userId: target.id, adminId: user.id });
   }
 
   @Roles('admin')
-  @Get('admin/wallet/:userId')
+  @Get('admin/wallet')
   @ApiCookieAuth()
-  @ApiOperation({ summary: 'Wallet of a user (admin)' })
-  userWallet(@Param('userId', ParseUUIDPipe) userId: string) {
-    return sendRpc(this.escrowClient, 'wallet.summary', { userId });
+  @ApiOperation({ summary: 'Wallet of a user by email (admin)' })
+  async userWallet(@Query() query: AdminUserEmailDto) {
+    const user = await this.userByEmail(query.email);
+    const wallet = await sendRpc(this.escrowClient, 'wallet.summary', { userId: user.id });
+    return { user, wallet };
+  }
+
+  private async userByEmail(email: string): Promise<AdminUserRecord> {
+    const trimmed = email.trim();
+    const candidates = [...new Set([trimmed, trimmed.toLowerCase()])];
+    for (const candidate of candidates) {
+      const user = await sendRpc<AdminUserRecord | null>(this.userClient, 'users.findByEmail', { email: candidate });
+      if (user) return { id: user.id, email: user.email, firstName: user.firstName, lastName: user.lastName, role: user.role };
+    }
+    throw new NotFoundException('User with this email not found');
   }
 
   @Roles('admin')

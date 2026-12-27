@@ -4,29 +4,30 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { formatUsd } from "@/shared/utils/format";
 import { useState } from "react";
-import { useAdjustWallet, useUserWallet } from "../model/useFinance";
+import { isEmail, useAdjustWallet, useUserWallet } from "../model/useFinance";
 
 interface AdjustDialogProps {
     open: boolean;
-    initialUserId?: string;
+    initialEmail?: string;
     onOpenChange: (open: boolean) => void;
 }
 
-export const AdjustDialog = ({ open, initialUserId = "", onOpenChange }: AdjustDialogProps) => {
-    const [userId, setUserId] = useState(initialUserId);
+export const AdjustDialog = ({ open, initialEmail = "", onOpenChange }: AdjustDialogProps) => {
+    const [email, setEmail] = useState(initialEmail);
     const [kind, setKind] = useState<"balance" | "bonus">("bonus");
     const [amount, setAmount] = useState("");
     const [reason, setReason] = useState("");
-    const { data: wallet } = useUserWallet(userId.trim());
+    const trimmedEmail = email.trim();
+    const { data: target, isError: isNotFound, isFetching: isLookingUp } = useUserWallet(trimmedEmail);
     const mutation = useAdjustWallet();
 
     const value = Number(amount.replace(",", "."));
-    const isValid = /^[0-9a-f-]{36}$/i.test(userId.trim()) && Number.isFinite(value) && value !== 0 && reason.trim().length >= 3;
+    const isValid = Boolean(target) && Number.isFinite(value) && value !== 0 && reason.trim().length >= 3;
 
     const submit = () => {
         if (!isValid) return;
         mutation.mutate(
-            { userId: userId.trim(), kind, amount: value, reason: reason.trim() },
+            { email: trimmedEmail, kind, amount: value, reason: reason.trim() },
             {
                 onSuccess: () => {
                     setAmount("");
@@ -46,12 +47,19 @@ export const AdjustDialog = ({ open, initialUserId = "", onOpenChange }: AdjustD
                 </DialogHeader>
 
                 <div className="space-y-4">
-                    <Input placeholder="ID користувача" value={userId} onChange={(event) => setUserId(event.target.value)} />
+                    <Input type="email" placeholder="Email користувача" value={email} onChange={(event) => setEmail(event.target.value)} />
 
-                    {wallet && (
-                        <p className="text-sm text-muted-foreground">
-                            Баланс {formatUsd(wallet.balance)} · Бонуси {wallet.bonus} · Партнерський {formatUsd(wallet.affiliate)}
-                        </p>
+                    {isEmail(trimmedEmail) && isNotFound && !isLookingUp && <p className="text-sm text-destructive">Користувача з таким email не знайдено</p>}
+
+                    {target && (
+                        <div className="text-sm text-muted-foreground">
+                            <p className="font-medium text-foreground">
+                                {`${target.user.firstName} ${target.user.lastName}`.trim() || target.user.email} · {target.user.role}
+                            </p>
+                            <p>
+                                Баланс {formatUsd(target.wallet.balance)} · Бонуси {target.wallet.bonus} · Партнерський {formatUsd(target.wallet.affiliate)}
+                            </p>
+                        </div>
                     )}
 
                     <div className="flex gap-2">

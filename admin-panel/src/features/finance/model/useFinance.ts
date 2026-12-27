@@ -5,7 +5,7 @@ import type { EscrowStatus, TransactionsParams } from "./types";
 export const FINANCE_KEYS = {
     all: ["finance"] as const,
     transactions: (params: TransactionsParams) => [...FINANCE_KEYS.all, "transactions", params] as const,
-    wallet: (userId: string) => [...FINANCE_KEYS.all, "wallet", userId] as const,
+    wallet: (email: string) => [...FINANCE_KEYS.all, "wallet", email] as const,
     escrows: (params: { status?: EscrowStatus; page: number; limit: number }) => [...FINANCE_KEYS.all, "escrows", params] as const,
 };
 
@@ -17,11 +17,13 @@ export const useTransactions = (params: TransactionsParams) =>
         retry: false,
     });
 
-export const useUserWallet = (userId: string) =>
+export const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+
+export const useUserWallet = (email: string) =>
     useQuery({
-        queryKey: FINANCE_KEYS.wallet(userId),
-        queryFn: () => getUserWallet(userId),
-        enabled: /^[0-9a-f-]{36}$/i.test(userId),
+        queryKey: FINANCE_KEYS.wallet(email),
+        queryFn: () => getUserWallet(email),
+        enabled: isEmail(email),
         retry: false,
     });
 

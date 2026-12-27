@@ -20,6 +20,11 @@ export interface LedgerTransaction {
     user: FinanceUser | null;
 }
 
+export interface AdminUserWallet {
+    user: FinanceUser & { email: string; role: string };
+    wallet: WalletSummary;
+}
+
 export interface WalletSummary {
     balance: number;
     bonus: number;
@@ -72,14 +77,14 @@ export interface Paginated<T> {
 }
 
 export interface TransactionsParams {
-    userId?: string;
+    email?: string;
     kind?: TransactionKind;
     page: number;
     limit: number;
 }
 
 export interface AdjustPayload {
-    userId: string;
+    email: string;
     kind: "balance" | "bonus";
     amount: number;
     reason: string;

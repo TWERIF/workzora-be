@@ -5,7 +5,7 @@ import Pagination from "@/shared/components/Pagination";
 import { formatDate, formatUsd } from "@/shared/utils/format";
 import { useState } from "react";
 import type { TransactionKind } from "../model/types";
-import { useTransactions } from "../model/useFinance";
+import { isEmail, useTransactions } from "../model/useFinance";
 import { AdjustDialog } from "./AdjustDialog";
 
 const LIMIT = 20;
@@ -39,11 +39,11 @@ export const TYPE_LABELS: Record<string, string> = {
 export const TransactionsTab = () => {
     const [page, setPage] = useState(1);
     const [kind, setKind] = useState<TransactionKind | undefined>(undefined);
-    const [userId, setUserId] = useState("");
+    const [email, setEmail] = useState("");
     const [isAdjustOpen, setIsAdjustOpen] = useState(false);
-    const filterUserId = /^[0-9a-f-]{36}$/i.test(userId.trim()) ? userId.trim() : undefined;
+    const filterEmail = isEmail(email.trim()) ? email.trim() : undefined;
 
-    const { data, isLoading, isFetching } = useTransactions({ page, limit: LIMIT, kind, userId: filterUserId });
+    const { data, isLoading, isFetching, isError } = useTransactions({ page, limit: LIMIT, kind, email: filterEmail });
     const rows = data?.data ?? [];
 
     return (
@@ -63,10 +63,11 @@ export const TransactionsTab = () => {
                 ))}
                 <Input
                     className="max-w-xs"
-                    placeholder="Фільтр за ID користувача"
-                    value={userId}
+                    type="email"
+                    placeholder="Фільтр за email користувача"
+                    value={email}
                     onChange={(event) => {
-                        setUserId(event.target.value);
+                        setEmail(event.target.value);
                         setPage(1);
                     }}
                 />
@@ -75,7 +76,9 @@ export const TransactionsTab = () => {
                 </Button>
             </div>
 
-            {isLoading ? (
+            {isError && filterEmail ? (
+                <p className="rounded-xl border border-dashed border-border py-16 text-center text-sm text-muted-foreground">Користувача з таким email не знайдено</p>
+            ) : isLoading ? (
                 <Skeleton className="h-64 w-full rounded-xl" />
             ) : rows.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-border py-16 text-center text-sm text-muted-foreground">Транзакцій не знайдено</p>
@@ -96,8 +99,17 @@ export const TransactionsTab = () => {
                                 <tr key={row.id} className="border-t border-border">
                                     <td className="px-3 py-2 whitespace-nowrap">{formatDate(row.createdAt)}</td>
                                     <td className="px-3 py-2">
-                                        <button type="button" className="text-left hover:underline" onClick={() => setUserId(row.userId)}>
-                                            {row.user ? `${row.user.firstName} ${row.user.lastName}`.trim() : row.userId}
+                                        <button
+                                            type="button"
+                                            className="text-left hover:underline disabled:no-underline"
+                                            disabled={!row.user?.email}
+                                            onClick={() => {
+                                                setEmail(row.user?.email ?? "");
+                                                setPage(1);
+                                            }}
+                                        >
+                                            <span className="block">{row.user ? `${row.user.firstName} ${row.user.lastName}`.trim() || row.user.email : "Видалений користувач"}</span>
+                                            {row.user?.email && <span className="block text-xs text-muted-foreground">{row.user.email}</span>}
                                         </button>
                                     </td>
                                     <td className="px-3 py-2">{TYPE_LABELS[row.type] ?? row.type}</td>
@@ -114,7 +126,7 @@ export const TransactionsTab = () => {
 
             <Pagination page={page} totalPages={Number(data?.totalPages ?? 1)} disabled={isFetching} onChange={setPage} />
 
-            {isAdjustOpen && <AdjustDialog open initialUserId={filterUserId} onOpenChange={setIsAdjustOpen} />}
+            {isAdjustOpen && <AdjustDialog open initialEmail={filterEmail} onOpenChange={setIsAdjustOpen} />}
         </div>
     );
 };

@@ -1,11 +1,11 @@
 import { api } from "@/shared/http";
-import type { AdjustPayload, EscrowRow, EscrowStatus, LedgerTransaction, Paginated, TransactionsParams, WalletSummary, WonDispute } from "./types";
+import type { AdjustPayload, AdminUserWallet, EscrowRow, EscrowStatus, LedgerTransaction, Paginated, TransactionsParams, WalletSummary, WonDispute } from "./types";
 
 export const getTransactions = async (params: TransactionsParams) =>
     (await api.get<Paginated<LedgerTransaction>>("/wallet/admin/transactions", { params })).data;
 
-export const getUserWallet = async (userId: string) =>
-    (await api.get<WalletSummary>(`/wallet/admin/wallet/${userId}`)).data;
+export const getUserWallet = async (email: string) =>
+    (await api.get<AdminUserWallet>("/wallet/admin/wallet", { params: { email } })).data;
 
 export const adjustWallet = async (data: AdjustPayload) =>
     (await api.post<WalletSummary>("/wallet/admin/adjust", data)).data;

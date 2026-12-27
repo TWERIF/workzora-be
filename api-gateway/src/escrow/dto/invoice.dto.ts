@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsIn, IsISO8601, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsEmail, IsIn, IsISO8601, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { PaginationQueryDto } from '../../common/pagination.dto';
 
 export enum WonDispute {
@@ -88,6 +88,12 @@ export class AdminTransactionsQueryDto extends PaginationQueryDto {
   @IsUUID()
   userId?: string;
 
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(320)
+  email?: string;
+
   @ApiPropertyOptional({ enum: ['balance', 'bonus', 'affiliate'] })
   @IsOptional()
   @IsIn(['balance', 'bonus', 'affiliate'])
@@ -110,11 +116,14 @@ export class AdminTransactionsQueryDto extends PaginationQueryDto {
   to?: string;
 }
 
-export class AdminAdjustDto {
+export class AdminUserEmailDto {
   @ApiProperty()
-  @IsUUID()
-  userId!: string;
+  @IsEmail()
+  @MaxLength(320)
+  email!: string;
+}
 
+export class AdminAdjustDto extends AdminUserEmailDto {
   @ApiProperty({ enum: ['balance', 'bonus'] })
   @IsIn(['balance', 'bonus'])
   kind!: 'balance' | 'bonus';
