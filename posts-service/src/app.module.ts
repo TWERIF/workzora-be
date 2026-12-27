@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { AnnouncementsModule } from './announcements/announcements.module';
 import { HelpModule } from './help/help.module';
 import { PostsModule } from './posts/posts.module';
 
@@ -45,6 +46,7 @@ import { PostsModule } from './posts/posts.module';
     }),
     PostsModule,
     HelpModule,
+    AnnouncementsModule,
   ],
 })
 export class AppModule { }

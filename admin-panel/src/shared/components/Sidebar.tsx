@@ -9,6 +9,7 @@ import {
   HandIcon,
   Landmark,
   LifeBuoy,
+  Megaphone,
   ListTree,
   Menu,
   MessageCircle,
@@ -34,6 +35,7 @@ const menuItems: MenuItem[] = [
   { title: 'KYC', path: '/kyc', icon: VerifiedIcon },
   { title: 'Новини', path: '/posts', icon: NewspaperIcon },
   { title: 'База знань', path: '/help', icon: BookOpen },
+  { title: 'Оголошення', path: '/announcements', icon: Megaphone },
   { title: "Виплати", path: '/payments', icon: HandIcon },
   { title: 'Фінанси', path: '/finance', icon: Landmark },
   { title: 'Бонуси', path: '/rewards', icon: Gift }

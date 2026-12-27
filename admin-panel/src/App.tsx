@@ -11,6 +11,7 @@ import RewardsPage from './pages/rewards/RewardsPage';
 import HelpArticleForm from './pages/help/HelpArticleForm';
 import HelpPage from './pages/help/HelpPage';
 import PostsPage from './pages/posts/PostsPage';
+import AnnouncementsPage from './pages/announcements/AnnouncementsPage';
 import ProjectsPage from './pages/projects/ProjectsPage';
 import StatsPage from './pages/stats/StatsPage';
 import SupportPage from './pages/support/SupportPage';
@@ -35,6 +36,7 @@ export default function App() {
           <Route path="/payments" element={<PaymentsPage />} />
           <Route path="/finance" element={<FinancePage />} />
           <Route path="/rewards" element={<RewardsPage />} />
+          <Route path="/announcements" element={<AnnouncementsPage />} />
           <Route path="/help" element={<Outlet />}>
             <Route index element={<HelpPage />} />
             <Route path="create" element={<HelpArticleForm />} />
