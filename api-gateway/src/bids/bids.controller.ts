@@ -17,7 +17,7 @@ import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles, RolesGuard } from '../auth/guards/role-guard';
 import { CurrentUser } from '../common/auth-user';
 import type { AuthUser } from '../common/auth-user';
-import { ProjectRecord } from '../common/project';
+import { canViewProject, ProjectRecord } from '../common/project';
 import { sendRpc } from '../common/rpc';
 import { CreateBidDto, UpdateBidDto } from './dto';
 
@@ -51,6 +51,9 @@ export class BidsController {
     if (!project) throw new BadRequestException('Project not found');
     if (project.status !== 'open') throw new BadRequestException('The project is not accepting proposals');
     if (project.clientId === user.id) throw new ForbiddenException('You cannot bid on your own project');
+    if (project.invitedFreelancerId && project.invitedFreelancerId !== user.id) {
+      throw new ForbiddenException('This project is a private offer for another freelancer');
+    }
     const block = await sendRpc<{ blockedMe: boolean }>(this.userClient, 'users.blockStatus', { userId: user.id, otherId: project.clientId });
     if (block.blockedMe) throw new ForbiddenException('The client has blocked you');
 
@@ -70,7 +73,9 @@ export class BidsController {
 
   @Get('project/:id')
   @ApiOperation({ summary: 'Proposals of a project' })
-  async getProjectBids(@Param('id', ParseUUIDPipe) id: string) {
+  async getProjectBids(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
+    const project = await sendRpc<ProjectRecord | null>(this.projectClient, 'projects.findOneProject', { id });
+    if (project && !canViewProject(project, user)) throw new ForbiddenException('This project is a private offer');
     const bids = await sendRpc<BidRecord[]>(this.bidsClient, 'bids.getProjectBids', { id });
     const userIds = [...new Set(bids.map((bid) => bid.userId))];
     const users = userIds.length ? await sendRpc<BidAuthor[]>(this.userClient, 'users.getMany', userIds) : [];

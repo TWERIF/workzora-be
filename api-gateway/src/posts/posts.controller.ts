@@ -27,6 +27,11 @@ import { CreatePostDto, PostsQueryDto, SearchPostsQueryDto, UpdatePostDto } from
 
 const POSTS_FOLDER = 'workzora_posts';
 
+interface CreatedPost {
+  title: string;
+  slug: string;
+}
+
 @ApiTags('posts')
 @Controller('posts')
 @UseGuards(RolesGuard)
@@ -34,6 +39,8 @@ export class PostsController {
   constructor(
     @Inject('POSTS_SERVICE') private readonly postsClient: ClientProxy,
     @Inject('SEARCH_SERVICE') private readonly searchClient: ClientProxy,
+    @Inject('USER_SERVICE') private readonly userClient: ClientProxy,
+    @Inject('NOTIFICATIONS_SERVICE') private readonly notificationsClient: ClientProxy,
     private readonly cloudinaryService: CloudinaryService,
   ) {}
 
@@ -57,7 +64,23 @@ export class PostsController {
     @UploadedFile() file: Express.Multer.File | undefined,
   ) {
     const imageUrl = await this.cloudinaryService.uploadAnyDocument(assertImage(file, 'imageUrl'), POSTS_FOLDER);
-    return sendRpc(this.postsClient, 'posts.create', { ...dto, userId: user.id, imageUrl });
+    const post = await sendRpc<CreatedPost>(this.postsClient, 'posts.create', { ...dto, userId: user.id, imageUrl });
+    void this.announcePost(post);
+    return post;
+  }
+
+  private async announcePost(post: CreatedPost) {
+    const userIds = await sendRpc<string[]>(this.userClient, 'users.allIds').catch(() => []);
+    if (!userIds.length) return;
+    this.notificationsClient
+      .emit('notification.broadcast', {
+        userIds,
+        type: 'system',
+        key: 'newPost',
+        params: { title: post.title },
+        link: `/news/${post.slug}`,
+      })
+      .subscribe({ error: () => undefined });
   }
 
   @Post('images')

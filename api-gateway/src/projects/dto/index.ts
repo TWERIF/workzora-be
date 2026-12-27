@@ -61,6 +61,11 @@ export class CreateProjectDto {
   @IsOptional()
   @IsBoolean()
   isUrgent?: boolean;
+
+  @ApiPropertyOptional({ description: 'Freelancer for a private offer, hidden from the public list' })
+  @IsOptional()
+  @IsUUID()
+  invitedFreelancerId?: string;
 }
 
 export class FeaturedDto {

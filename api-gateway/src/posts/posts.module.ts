@@ -6,7 +6,7 @@ import { HelpController } from './help.controller';
 import { PostsController } from './posts.controller';
 
 @Module({
-  imports: [ClientsModule.register([rmqClient('POSTS_SERVICE'), rmqClient('SEARCH_SERVICE')]), ChatModule],
+  imports: [ClientsModule.register([rmqClient('POSTS_SERVICE'), rmqClient('SEARCH_SERVICE'), rmqClient('USER_SERVICE'), rmqClient('NOTIFICATIONS_SERVICE')]), ChatModule],
   controllers: [PostsController, HelpController],
 })
 export class PostsModule {}

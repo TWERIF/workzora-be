@@ -56,6 +56,9 @@ export class Project {
   @Column({ type: 'uuid', nullable: true })
   freelancerId!: string;
 
+  @Column({ type: 'uuid', nullable: true })
+  invitedFreelancerId!: string | null;
+
   @Column({ nullable: true })
   time!: number;
 

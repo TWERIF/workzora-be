@@ -132,6 +132,11 @@ export class UsersService implements OnModuleInit {
     return user;
   }
 
+  async allIds() {
+    const users = await this.userRepository.find({ select: { id: true } });
+    return users.map((user) => user.id);
+  }
+
   async getMany(ids: string[]) {
     return await this.userRepository.find({
       where: {
@@ -142,6 +147,7 @@ export class UsersService implements OnModuleInit {
         email: true,
         firstName: true,
         lastName: true,
+        username: true,
         avatarUrl: true,
         position: true,
         ratings: true,

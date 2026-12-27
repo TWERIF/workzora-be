@@ -34,6 +34,11 @@ export class UsersController {
     private readonly emailService: EmailService,
   ) {}
 
+  @MessagePattern('users.allIds')
+  allIds() {
+    return this.userService.allIds();
+  }
+
   @MessagePattern('users.getPublic')
   getPublic(@Payload() data: IdDto) {
     return this.userService.getPublic(data.id);

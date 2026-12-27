@@ -95,6 +95,10 @@ export class CreateProjectDto {
   @IsOptional()
   @IsBoolean()
   isUrgent?: boolean;
+
+  @IsOptional()
+  @IsUUID()
+  invitedFreelancerId?: string;
 }
 
 export class UpdateProjectDto {

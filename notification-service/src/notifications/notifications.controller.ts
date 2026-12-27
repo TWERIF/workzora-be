@@ -1,6 +1,6 @@
 import { Controller } from '@nestjs/common';
 import { EventPattern, MessagePattern, Payload } from '@nestjs/microservices';
-import { CreateNotificationDto, ListNotificationsDto, MarkAllReadDto, MarkReadDto, UserDto } from './dto';
+import { BroadcastNotificationDto, CreateNotificationDto, ListNotificationsDto, MarkAllReadDto, MarkReadDto, UserDto } from './dto';
 import { NotificationsService } from './notifications.service';
 
 @Controller()
@@ -10,6 +10,11 @@ export class NotificationsController {
   @EventPattern('notification.create')
   async create(@Payload() dto: CreateNotificationDto) {
     await this.notifications.create(dto);
+  }
+
+  @EventPattern('notification.broadcast')
+  async broadcast(@Payload() dto: BroadcastNotificationDto) {
+    await this.notifications.broadcast(dto);
   }
 
   @MessagePattern('notifications.list')

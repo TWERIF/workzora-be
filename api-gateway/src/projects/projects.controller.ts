@@ -12,6 +12,7 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   UseGuards,
 } from '@nestjs/common';
 import { ClientProxy } from '@nestjs/microservices';
@@ -19,8 +20,8 @@ import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles, RolesGuard } from '../auth/guards/role-guard';
 import { Public } from '../auth/public.decorator';
 import { CurrentUser, UserRole } from '../common/auth-user';
-import type { AuthUser } from '../common/auth-user';
-import { ProjectRecord } from '../common/project';
+import type { AuthUser, RequestWithUser } from '../common/auth-user';
+import { canViewProject, ProjectRecord } from '../common/project';
 import { sendRpc } from '../common/rpc';
 import {
   AdminProjectsQueryDto,
@@ -32,6 +33,16 @@ import {
   SearchQueryDto,
   UpdateProjectDto,
 } from './dto';
+
+interface TokenPayload {
+  id: string;
+  role: string;
+}
+
+interface InvitedFreelancer {
+  id: string;
+  role: string;
+}
 
 interface ClientSummary {
   id: string;
@@ -47,6 +58,8 @@ export class ProjectsController {
     @Inject('PROJECT_SERVICE') private readonly projectClient: ClientProxy,
     @Inject('USER_SERVICE') private readonly userClient: ClientProxy,
     @Inject('SEARCH_SERVICE') private readonly searchClient: ClientProxy,
+    @Inject('AUTH_SERVICE') private readonly authClient: ClientProxy,
+    @Inject('NOTIFICATIONS_SERVICE') private readonly notificationsClient: ClientProxy,
   ) {}
 
   @Get('search')
@@ -102,8 +115,32 @@ export class ProjectsController {
   @Post()
   @ApiCookieAuth()
   @ApiOperation({ summary: 'Post a project' })
-  create(@CurrentUser() user: AuthUser, @Body() body: CreateProjectDto) {
-    return sendRpc(this.projectClient, 'projects.create', { ...body, clientId: user.id });
+  async create(@CurrentUser() user: AuthUser, @Body() body: CreateProjectDto) {
+    if (body.invitedFreelancerId) {
+      if (body.invitedFreelancerId === user.id) throw new BadRequestException('You cannot offer a project to yourself');
+      const freelancer = await sendRpc<InvitedFreelancer | null>(this.userClient, 'users.getPublic', { id: body.invitedFreelancerId }).catch(() => null);
+      if (!freelancer || freelancer.role !== UserRole.FREELANCER) throw new BadRequestException('Freelancer not found');
+    }
+
+    const project = await sendRpc<ProjectRecord>(this.projectClient, 'projects.create', { ...body, clientId: user.id });
+    if (project.invitedFreelancerId) {
+      this.notificationsClient
+        .emit('notification.create', {
+          userId: project.invitedFreelancerId,
+          type: 'projects',
+          key: 'projectInvitation',
+          params: { project: project.title },
+          link: `/activeProjects/discussion/${project.id}`,
+        })
+        .subscribe({ error: () => undefined });
+    }
+    return project;
+  }
+
+  private async viewer(request: RequestWithUser): Promise<TokenPayload | null> {
+    const token: unknown = request.cookies?.['access_token'];
+    if (typeof token !== 'string' || !token) return null;
+    return sendRpc<TokenPayload>(this.authClient, 'auth.verify', token).catch(() => null);
   }
 
   @Roles('client')
@@ -137,9 +174,12 @@ export class ProjectsController {
   @Public()
   @Get(':id')
   @ApiOperation({ summary: 'Project with its client' })
-  async getOne(@Param('id', ParseUUIDPipe) id: string) {
+  async getOne(@Param('id', ParseUUIDPipe) id: string, @Req() request: RequestWithUser) {
     const project = await sendRpc<ProjectRecord | null>(this.projectClient, 'projects.findOneProject', { id });
     if (!project) throw new NotFoundException('Project not found');
+    if (project.invitedFreelancerId && !canViewProject(project, await this.viewer(request))) {
+      throw new ForbiddenException('This project is a private offer');
+    }
 
     const client = await sendRpc(this.userClient, 'users.getPublic', { id: project.clientId }).catch(() => null);
     const { clientId: _clientId, ...rest } = project;
@@ -182,11 +222,15 @@ export class ProjectsController {
     return sendRpc(this.projectClient, 'projects.setFeatured', { id, isFeatured: body.isFeatured });
   }
 
-  @Roles('admin')
+  @Roles('client', 'admin')
   @Patch(':id/closed')
   @ApiCookieAuth()
-  @ApiOperation({ summary: 'Close a project (admin)' })
-  toClosed(@Param('id', ParseUUIDPipe) id: string) {
+  @ApiOperation({ summary: 'Close an unpaid project (owner or admin)' })
+  async toClosed(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: AuthUser) {
+    const project = await this.getOwnedProject(id, user);
+    if (!['open', 'awaiting_payment'].includes(project.status)) {
+      throw new BadRequestException('Only an unpaid project can be closed');
+    }
     return sendRpc(this.projectClient, 'projects.toClosed', { id });
   }
 

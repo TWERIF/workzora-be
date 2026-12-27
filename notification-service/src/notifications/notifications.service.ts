@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { CreateNotificationDto, ListNotificationsDto, MarkAllReadDto, MarkReadDto } from './dto';
+import { BroadcastNotificationDto, CreateNotificationDto, ListNotificationsDto, MarkAllReadDto, MarkReadDto } from './dto';
 import { Notification, NOTIFICATION_TYPES, type NotificationType } from './entities/notification.entity';
+
+const BROADCAST_CHUNK = 500;
 
 @Injectable()
 export class NotificationsService {
@@ -30,6 +32,16 @@ export class NotificationsService {
       }),
     );
     return saved.id;
+  }
+
+  async broadcast({ userIds, type, key, params, link }: BroadcastNotificationDto) {
+    const unique = [...new Set(userIds)];
+    for (let start = 0; start < unique.length; start += BROADCAST_CHUNK) {
+      const rows = unique.slice(start, start + BROADCAST_CHUNK).map((userId) =>
+        this.repository.create({ userId, type, key, params: params ?? {}, link: link ?? null, dedupeKey: null }),
+      );
+      await this.repository.insert(rows);
+    }
   }
 
   async list({ userId, type, page, limit }: ListNotificationsDto) {

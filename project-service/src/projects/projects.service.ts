@@ -1,7 +1,7 @@
 import { Notifier } from '../common/notifier';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, IsNull, Repository } from 'typeorm';
 
 import { ClientProxy, RpcException } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
@@ -54,10 +54,11 @@ export class ProjectsService {
       clientId: dto.clientId,
       price: dto.price,
       isUrgent: dto.isUrgent ?? false,
+      invitedFreelancerId: dto.invitedFreelancerId ?? null,
     });
 
     await this.projectRepository.save(project);
-    this.rabbitClient.emit('project.created', project);
+    if (!project.invitedFreelancerId) this.rabbitClient.emit('project.created', project);
     this.notifier.reward({ type: 'project.published', userId: project.clientId, projectId: project.id });
     return project;
   }
@@ -318,6 +319,7 @@ export class ProjectsService {
     const qb = this.projectRepository.createQueryBuilder('project').leftJoinAndSelect('project.categories', 'category');
 
     if (statuses?.length) qb.andWhere('project.status IN (:...statuses)', { statuses });
+    if (openFirst) qb.andWhere('project.invitedFreelancerId IS NULL');
     if (search) {
       qb.andWhere('(project.title ILIKE :search OR project.description ILIKE :search)', { search: `%${search}%` });
     }
@@ -365,6 +367,7 @@ export class ProjectsService {
       .createQueryBuilder('project')
       .distinctOn(['project.clientId'])
       .where('project.clientId IN (:...ids)', { ids })
+      .andWhere('project.invitedFreelancerId IS NULL')
       .orderBy('project.clientId')
       .addOrderBy('project.createdAt', 'DESC')
       .getMany();
@@ -375,7 +378,7 @@ export class ProjectsService {
 
   async getTopProjects() {
     const projects = await this.projectRepository.find({
-      where: { status: ProjectStatus.OPEN },
+      where: { status: ProjectStatus.OPEN, invitedFreelancerId: IsNull() },
       order: { isFeatured: 'DESC', views: 'DESC' },
       relations: { categories: true },
       take: 6,
@@ -420,7 +423,7 @@ export class ProjectsService {
   async publicCounts() {
     const [projects, activeProjects, categories] = await Promise.all([
       this.projectRepository.count(),
-      this.projectRepository.count({ where: { status: ProjectStatus.OPEN } }),
+      this.projectRepository.count({ where: { status: ProjectStatus.OPEN, invitedFreelancerId: IsNull() } }),
       this.categoryRepository.count(),
     ]);
     return { projects, activeProjects, categories };
@@ -468,7 +471,7 @@ export class ProjectsService {
         ? [ProjectStatus.COMPLETED]
         : [ProjectStatus.OPEN, ProjectStatus.AWAITING_PAYMENT, ProjectStatus.IN_PROGRESS];
     const [items, total] = await this.projectRepository.findAndCount({
-      where: { clientId, status: In(statuses) },
+      where: { clientId, status: In(statuses), invitedFreelancerId: IsNull() },
       relations: { categories: true },
       order: { updatedAt: 'DESC' },
       skip: (page - 1) * limit,
