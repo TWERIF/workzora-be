@@ -28,6 +28,11 @@ interface UserRecord {
   id: string;
 }
 
+interface TransactionRecord {
+  userId: string;
+  actorId?: string | null;
+}
+
 interface AdminUserRecord {
   id: string;
   email: string;
@@ -120,8 +125,14 @@ export class WalletController {
   async adminTransactions(@Query() query: AdminTransactionsQueryDto) {
     const { email, ...params } = query;
     if (email) params.userId = (await this.userByEmail(email)).id;
-    const result = await sendRpc<{ data: WithdrawalRecord[] }>(this.escrowClient, 'wallet.admin.transactions', params);
-    return { ...result, data: await this.withUsers(result.data) };
+    const result = await sendRpc<{ data: TransactionRecord[] }>(this.escrowClient, 'wallet.admin.transactions', params);
+    const actorIds = [...new Set(result.data.map((row) => row.actorId).filter((id): id is string => Boolean(id)))];
+    const [rows, actors] = await Promise.all([
+      this.withUsers(result.data),
+      actorIds.length ? sendRpc<UserRecord[]>(this.userClient, 'users.getMany', actorIds) : Promise.resolve<UserRecord[]>([]),
+    ]);
+    const actorsById = new Map(actors.map((actor) => [actor.id, actor]));
+    return { ...result, data: rows.map((row) => ({ ...row, actor: row.actorId ? actorsById.get(row.actorId) ?? null : null })) };
   }
 
   @Roles('admin')

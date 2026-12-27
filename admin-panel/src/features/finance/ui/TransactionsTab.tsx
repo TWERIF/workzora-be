@@ -92,6 +92,7 @@ export const TransactionsTab = () => {
                                 <th className="px-3 py-2">Тип</th>
                                 <th className="px-3 py-2">Сума</th>
                                 <th className="px-3 py-2">Опис</th>
+                                <th className="px-3 py-2">Ініціатор</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -117,6 +118,7 @@ export const TransactionsTab = () => {
                                         {row.kind === "bonus" ? `${row.amount > 0 ? "+" : ""}${row.amount} б.` : formatUsd(row.amount)}
                                     </td>
                                     <td className="px-3 py-2 text-muted-foreground">{row.description ?? "—"}</td>
+                                    <td className="px-3 py-2 text-muted-foreground">{row.actor?.email ?? (row.actorId ? row.actorId : "Система")}</td>
                                 </tr>
                             ))}
                         </tbody>

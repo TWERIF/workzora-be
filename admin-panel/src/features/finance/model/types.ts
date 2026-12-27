@@ -18,6 +18,7 @@ export interface LedgerTransaction {
     actorId: string | null;
     createdAt: string;
     user: FinanceUser | null;
+    actor: FinanceUser | null;
 }
 
 export interface AdminUserWallet {
