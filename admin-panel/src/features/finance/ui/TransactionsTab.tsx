@@ -33,6 +33,8 @@ export const TYPE_LABELS: Record<string, string> = {
     bonus_admin: "Коригування бонусів",
     balance_admin: "Коригування балансу",
     shop_purchase: "Покупка в магазині",
+    pro_subscription: "Підписка Pro",
+    pro_refund: "Повернення за Pro",
     shop_refund: "Повернення з магазину",
 };
 

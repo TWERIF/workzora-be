@@ -11,11 +11,13 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUrl,
   IsUUID,
   Max,
   MaxLength,
   Min,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
 import { ProjectStatus } from '../entities/project.entity';
 
@@ -63,6 +65,26 @@ export class PaginationDto {
   limit: number = 10;
 }
 
+export class ProjectAttachmentDto {
+  @IsUrl({ protocols: ['https'], require_protocol: true, host_whitelist: ['res.cloudinary.com'] })
+  @MaxLength(500)
+  url!: string;
+
+  @IsString()
+  @MaxLength(200)
+  name!: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(20 * 1024 * 1024)
+  size!: number;
+
+  @IsString()
+  @MaxLength(100)
+  type!: string;
+}
+
 export class CreateProjectDto {
   @IsString()
   @MinLength(3)
@@ -99,6 +121,20 @@ export class CreateProjectDto {
   @IsOptional()
   @IsUUID()
   invitedFreelancerId?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  time?: number;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => ProjectAttachmentDto)
+  attachments?: ProjectAttachmentDto[];
 }
 
 export class UpdateProjectDto {
@@ -137,6 +173,20 @@ export class UpdateProjectDto {
   @IsOptional()
   @IsBoolean()
   isUrgent?: boolean;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  time?: number;
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => ProjectAttachmentDto)
+  attachments?: ProjectAttachmentDto[];
 }
 
 export class FeaturedDto {

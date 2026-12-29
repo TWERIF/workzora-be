@@ -19,6 +19,14 @@ export class CloudinaryService {
     });
   }
   async uploadChatAttachment(file: Express.Multer.File): Promise<string> {
+    return this.uploadAttachment(file, 'workzora_chat_attachments');
+  }
+
+  async uploadProjectAttachment(file: Express.Multer.File): Promise<string> {
+    return this.uploadAttachment(file, 'workzora_project_attachments');
+  }
+
+  private async uploadAttachment(file: Express.Multer.File, folder: string): Promise<string> {
     return new Promise((resolve, reject) => {
       const fileExt = file.originalname.split('.').pop()?.toLowerCase();
 
@@ -36,7 +44,7 @@ export class CloudinaryService {
 
       const uploadStream = cloudinary.uploader.upload_stream(
         {
-          folder: 'workzora_chat_attachments',
+          folder,
           resource_type: isRaw ? 'raw' : 'auto',
 
           public_id: isRaw

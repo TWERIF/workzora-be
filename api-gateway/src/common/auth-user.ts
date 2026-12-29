@@ -20,8 +20,11 @@ export interface AuthUser {
   lastName: string;
   username: string;
   avatarUrl: string | null;
+  proUntil?: string | Date | null;
   verification: AccountVerification | null;
 }
+
+export const isPro = (user: Pick<AuthUser, 'proUntil'>) => Boolean(user.proUntil && new Date(user.proUntil).getTime() > Date.now());
 
 export interface RequestWithUser extends Request {
   user: AuthUser;

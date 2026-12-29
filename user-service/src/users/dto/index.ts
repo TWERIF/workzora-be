@@ -358,3 +358,14 @@ export class ProfilesPreviewDto {
   @Max(50)
   amount?: number;
 }
+
+export class ExtendProDto {
+  @IsUUID()
+  userId!: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(366)
+  days!: number;
+}

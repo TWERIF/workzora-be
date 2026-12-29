@@ -13,6 +13,7 @@ export const toCents = (usd: number) => Math.round(usd * 100);
 
 export const MIN_WITHDRAWAL_USD = 10;
 export const AFFILIATE_WEEKLY_LIMIT_USD = { regular: 50, pro: 250 } as const;
+export const PRO_MONTHLY_USD = 5;
 
 const weekStartKyiv = (now = new Date()): Date => {
     const kyiv = new Date(now.toLocaleString("en-US", { timeZone: "Europe/Kyiv" }));
@@ -140,6 +141,28 @@ export class WalletService {
     async applyStandalone(entry: LedgerEntry): Promise<{ applied: boolean; summary: WalletSummary }> {
         const applied = await this.dataSource.transaction((manager) => this.apply(manager, entry));
         return { applied, summary: await this.getSummary(entry.userId) };
+    }
+
+    chargePro(userId: string, idempotencyKey: string) {
+        return this.applyStandalone({
+            userId,
+            kind: TransactionKind.BALANCE,
+            type: TransactionType.PRO_SUBSCRIPTION,
+            amount: -toCents(PRO_MONTHLY_USD),
+            description: "WorkZora Pro, 30 days",
+            idempotencyKey: `pro:${idempotencyKey}`,
+        });
+    }
+
+    refundPro(userId: string, idempotencyKey: string) {
+        return this.applyStandalone({
+            userId,
+            kind: TransactionKind.BALANCE,
+            type: TransactionType.PRO_REFUND,
+            amount: toCents(PRO_MONTHLY_USD),
+            description: "WorkZora Pro refund",
+            idempotencyKey: `pro-refund:${idempotencyKey}`,
+        });
     }
 
     async getSummary(userId: string): Promise<WalletSummary> {

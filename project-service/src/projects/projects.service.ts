@@ -55,6 +55,8 @@ export class ProjectsService {
       price: dto.price,
       isUrgent: dto.isUrgent ?? false,
       invitedFreelancerId: dto.invitedFreelancerId ?? null,
+      time: dto.time,
+      attachments: dto.attachments ?? [],
     });
 
     await this.projectRepository.save(project);
@@ -84,6 +86,14 @@ export class ProjectsService {
 
     if (dto.description !== undefined) {
       project.description = dto.description;
+    }
+
+    if (dto.time !== undefined) {
+      project.time = dto.time;
+    }
+
+    if (dto.attachments !== undefined) {
+      project.attachments = dto.attachments;
     }
 
     if (dto.categories !== undefined) {
