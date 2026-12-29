@@ -3,7 +3,7 @@ import { ClientProxy } from '@nestjs/microservices';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Roles, RolesGuard } from '../auth/guards/role-guard';
 import { Public } from '../auth/public.decorator';
-import { CurrentUser } from '../common/auth-user';
+import { isPro, CurrentUser } from '../common/auth-user';
 import type { AuthUser } from '../common/auth-user';
 import { sendRpc } from '../common/rpc';
 import {
@@ -17,7 +17,6 @@ import {
   UpdateAchievementDto,
 } from './dto';
 
-const IS_PRO = false;
 
 @ApiTags('rewards')
 @Controller('rewards')
@@ -129,16 +128,16 @@ export class AffiliateController {
   @ApiOperation({ summary: 'Affiliate balance, limits and referrals' })
   async me(@CurrentUser() user: AuthUser) {
     const [wallet, stats] = await Promise.all([
-      sendRpc<Record<string, number | Record<string, number>>>(this.escrowClient, 'wallet.affiliate.summary', { userId: user.id, isPro: IS_PRO }),
+      sendRpc<Record<string, number | Record<string, number>>>(this.escrowClient, 'wallet.affiliate.summary', { userId: user.id, isPro: isPro(user) }),
       sendRpc<{ referrals: number }>(this.rewardsClient, 'rewards.referrals.stats', { userId: user.id }),
     ]);
-    return { ...wallet, referrals: stats.referrals, username: user.username, isPro: IS_PRO };
+    return { ...wallet, referrals: stats.referrals, username: user.username, isPro: isPro(user) };
   }
 
   @Post('transfer')
   @ApiCookieAuth()
   @ApiOperation({ summary: 'Move affiliate earnings to the main balance' })
   transfer(@CurrentUser() user: AuthUser, @Body() body: AffiliateTransferDto) {
-    return sendRpc(this.escrowClient, 'wallet.affiliate.transfer', { userId: user.id, amount: body.amount, isPro: IS_PRO });
+    return sendRpc(this.escrowClient, 'wallet.affiliate.transfer', { userId: user.id, amount: body.amount, isPro: isPro(user) });
   }
 }

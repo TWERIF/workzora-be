@@ -191,3 +191,9 @@ export class AdminAdjustDto extends UserIdDto {
   @IsUUID()
   adminId!: string;
 }
+
+export class ProChargeDto extends UserIdDto {
+  @IsString()
+  @MaxLength(200)
+  idempotencyKey!: string;
+}

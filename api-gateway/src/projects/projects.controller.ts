@@ -13,10 +13,16 @@ import {
   Post,
   Query,
   Req,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ClientProxy } from '@nestjs/microservices';
-import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBody, ApiConsumes, ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
+import { CloudinaryService } from '../cloudinary/cloudinary/cloudinary.service';
+import { assertAttachment, DOCUMENT_UPLOAD_LIMIT } from '../common/files';
 import { Roles, RolesGuard } from '../auth/guards/role-guard';
 import { Public } from '../auth/public.decorator';
 import { CurrentUser, UserRole } from '../common/auth-user';
@@ -60,7 +66,22 @@ export class ProjectsController {
     @Inject('SEARCH_SERVICE') private readonly searchClient: ClientProxy,
     @Inject('AUTH_SERVICE') private readonly authClient: ClientProxy,
     @Inject('NOTIFICATIONS_SERVICE') private readonly notificationsClient: ClientProxy,
+    private readonly cloudinaryService: CloudinaryService,
   ) {}
+
+  @Roles('client')
+  @Post('attachments')
+  @ApiCookieAuth()
+  @Throttle({ default: { limit: 30, ttl: 60000 } })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } } })
+  @ApiOperation({ summary: 'Upload a project attachment' })
+  @UseInterceptors(FileInterceptor('file', { limits: DOCUMENT_UPLOAD_LIMIT }))
+  async uploadAttachment(@UploadedFile() file: Express.Multer.File | undefined) {
+    const checked = assertAttachment(file);
+    const url = await this.cloudinaryService.uploadProjectAttachment(checked);
+    return { url, name: Buffer.from(checked.originalname, 'latin1').toString('utf8').slice(0, 200), size: checked.size, type: checked.mimetype.slice(0, 100) };
+  }
 
   @Get('search')
   @ApiCookieAuth()
@@ -155,6 +176,9 @@ export class ProjectsController {
     const project = await this.getOwnedProject(id, user);
     if (body.price !== undefined && Number(body.price) !== Number(project.price) && project.status !== 'open') {
       throw new BadRequestException('The price cannot be changed after a freelancer was chosen');
+    }
+    if (body.time !== undefined && Number(body.time) !== Number(project.time) && project.status !== 'open') {
+      throw new BadRequestException('The deadline cannot be changed after a freelancer was chosen');
     }
     return sendRpc(this.projectClient, 'projects.update', { ...body, id });
   }

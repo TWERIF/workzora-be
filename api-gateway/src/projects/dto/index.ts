@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -6,14 +6,17 @@ import {
   IsArray,
   IsBoolean,
   IsIn,
+  IsInt,
   IsNumber,
   IsOptional,
   IsString,
+  IsUrl,
   IsUUID,
   Max,
   MaxLength,
   Min,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../common/pagination.dto';
 
@@ -21,6 +24,30 @@ const PROJECT_STATUSES = ['open', 'awaiting_payment', 'in_progress', 'completed'
 
 const splitList = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.split(',').map((item) => item.trim()).filter(Boolean) : value;
+
+export class ProjectAttachmentDto {
+  @ApiProperty()
+  @IsUrl({ protocols: ['https'], require_protocol: true, host_whitelist: ['res.cloudinary.com'] })
+  @MaxLength(500)
+  url!: string;
+
+  @ApiProperty()
+  @IsString()
+  @MaxLength(200)
+  name!: string;
+
+  @ApiProperty()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(20 * 1024 * 1024)
+  size!: number;
+
+  @ApiProperty()
+  @IsString()
+  @MaxLength(100)
+  type!: string;
+}
 
 export class CreateProjectDto {
   @ApiProperty()
@@ -66,6 +93,22 @@ export class CreateProjectDto {
   @IsOptional()
   @IsUUID()
   invitedFreelancerId?: string;
+
+  @ApiPropertyOptional({ description: 'Expected delivery time in days', minimum: 1, maximum: 365 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  time?: number;
+
+  @ApiPropertyOptional({ type: [ProjectAttachmentDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => ProjectAttachmentDto)
+  attachments?: ProjectAttachmentDto[];
 }
 
 export class FeaturedDto {
@@ -74,7 +117,7 @@ export class FeaturedDto {
   isFeatured!: boolean;
 }
 
-export class UpdateProjectDto extends PartialType(CreateProjectDto) {}
+export class UpdateProjectDto extends PartialType(OmitType(CreateProjectDto, ['invitedFreelancerId'] as const)) {}
 
 export class AwaitingPaymentDto {
   @ApiProperty()

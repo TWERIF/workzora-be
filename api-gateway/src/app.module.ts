@@ -21,6 +21,7 @@ import { NewsletterModule } from './newsletter/newsletter.module';
 import { SupportModule } from './support/support.module';
 import { RewardsModule } from './rewards/rewards.module';
 import { TranslationModule } from './translation/translation.module';
+import { ProModule } from './pro/pro.module';
 
 @Module({
   imports: [
@@ -73,6 +74,7 @@ import { TranslationModule } from './translation/translation.module';
     NotificationsModule,
     NewsletterModule,
     RewardsModule,
+    ProModule,
     TranslationModule,
   ],
   providers: [

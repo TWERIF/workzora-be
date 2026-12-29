@@ -17,6 +17,8 @@ export enum TransactionType {
     BALANCE_ADMIN = "balance_admin",
     SHOP_PURCHASE = "shop_purchase",
     SHOP_REFUND = "shop_refund",
+    PRO_SUBSCRIPTION = "pro_subscription",
+    PRO_REFUND = "pro_refund",
 }
 
 export enum TransactionKind {

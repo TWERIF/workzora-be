@@ -1,6 +1,6 @@
 import { Controller, HttpStatus, Logger } from '@nestjs/common';
 import { EventPattern, MessagePattern, Payload, RpcException } from '@nestjs/microservices';
-import {
+import { ExtendProDto,
   ConfirmEmailDto,
   CreateUserDto,
   CredentialsDto,
@@ -33,6 +33,11 @@ export class UsersController {
     private readonly userService: UsersService,
     private readonly emailService: EmailService,
   ) {}
+
+  @MessagePattern('users.extendPro')
+  extendPro(@Payload() data: ExtendProDto) {
+    return this.userService.extendPro(data.userId, data.days);
+  }
 
   @MessagePattern('users.allIds')
   allIds() {

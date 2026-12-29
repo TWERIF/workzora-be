@@ -1,7 +1,7 @@
 import { Controller } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import { DepositsService } from './deposits.service';
-import {
+import { ProChargeDto,
   AdminAdjustDto,
   AdminTransactionsDto,
   AdminWithdrawalsDto,
@@ -57,6 +57,16 @@ export class WalletController {
   @MessagePattern('wallet.ledger.apply')
   applyLedger(@Payload() data: LedgerApplyDto) {
     return this.walletService.applyStandalone(data);
+  }
+
+  @MessagePattern('wallet.pro.charge')
+  chargePro(@Payload() data: ProChargeDto) {
+    return this.walletService.chargePro(data.userId, data.idempotencyKey);
+  }
+
+  @MessagePattern('wallet.pro.refund')
+  refundPro(@Payload() data: ProChargeDto) {
+    return this.walletService.refundPro(data.userId, data.idempotencyKey);
   }
 
   @MessagePattern('wallet.affiliate.summary')

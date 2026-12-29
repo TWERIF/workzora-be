@@ -132,6 +132,19 @@ export class UsersService implements OnModuleInit {
     return user;
   }
 
+  async extendPro(userId: string, days: number) {
+    const result = await this.userRepository
+      .createQueryBuilder()
+      .update(User)
+      .set({ proUntil: () => `GREATEST(COALESCE("proUntil", now()), now()) + make_interval(days => ${Math.trunc(days)})` })
+      .where('id = :userId', { userId })
+      .returning(['proUntil'])
+      .execute();
+    const row = (result.raw as { proUntil: Date | null }[])[0];
+    if (!row) throw new RpcException({ statusCode: HttpStatus.NOT_FOUND, message: 'User not found' });
+    return { proUntil: row.proUntil };
+  }
+
   async allIds() {
     const users = await this.userRepository.find({ select: { id: true } });
     return users.map((user) => user.id);

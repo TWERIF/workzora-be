@@ -8,6 +8,7 @@ export interface ProjectRecord {
   clientId: string;
   freelancerId: string | null;
   invitedFreelancerId?: string | null;
+  time?: number | null;
   status: ProjectStatus;
 }
 

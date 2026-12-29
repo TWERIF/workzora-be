@@ -11,6 +11,13 @@ import {
 import { Category } from '../../categories/entities/category.entity';
 import { ChatRoom } from '../../chat/entities/chatRoom.entity';
 
+export interface ProjectAttachment {
+  url: string;
+  name: string;
+  size: number;
+  type: string;
+}
+
 export enum ProjectStatus {
   OPEN = 'open',
   AWAITING_PAYMENT = 'awaiting_payment',
@@ -58,6 +65,9 @@ export class Project {
 
   @Column({ type: 'uuid', nullable: true })
   invitedFreelancerId!: string | null;
+
+  @Column({ type: 'jsonb', default: () => "'[]'" })
+  attachments!: ProjectAttachment[];
 
   @Column({ nullable: true })
   time!: number;
